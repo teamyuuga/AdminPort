@@ -10,13 +10,13 @@ for multiple sites managed by a single administrator.
 **Current milestone — [v0.1.0 · Foundation and authentication](https://github.com/teamyuuga/AdminPort/milestone/1).**
 The [PostgreSQL schema](migrations/00001_foundation.sql) and
 [isolated SQL checks](tests/database/README.md) are in place. The
-[migration command](docs/database.md#migration-command) is under development.
+[migration command](docs/database.md#migration-command) passed standalone
+installation, repeat and failed-migration checks on PostgreSQL 16.
 There is no HTTP service or production deployment yet.
 
-**Next step — [#1 · Verify the migration runner](https://github.com/teamyuuga/AdminPort/issues/1).**
-Resolve and verify the Go dependencies. Run the compiled command against
-disposable PostgreSQL 16, including a failed migration and repeat execution.
-See the [database handoff](docs/database.md#next-ticket) before starting #2.
+**Next step — [#2 · Provision the single administrator](https://github.com/teamyuuga/AdminPort/issues/2).**
+Add `adminport init` with hidden password confirmation and salted Argon2id
+hashing. Verify that concurrent attempts can create only one administrator.
 
 | Question | Where to look |
 | --- | --- |

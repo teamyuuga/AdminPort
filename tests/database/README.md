@@ -15,9 +15,9 @@ current account. It uses pg_ctl for shutdown on every platform.
 
 ## Compiled runner
 
-Use Go 1.26+ on a development machine. In this initial change run `go mod tidy`
-to resolve the module graph and generate go.sum. Review both files before
-committing. After that, `go mod tidy -diff` should produce no output.
+Use Go 1.26+ on a development machine. When dependencies change, run
+`go mod tidy` and review go.mod and go.sum together. On a clean checkout,
+`go mod tidy -diff` should produce no output.
 
 ```sh
 go mod tidy -diff

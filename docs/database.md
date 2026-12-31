@@ -159,6 +159,11 @@ skip an error. Validate a restorable backup before an upgrade.
 
 The foundation SQL passed [isolated checks](../tests/database/README.md)
 on PostgreSQL 18 and 19 locally and [PostgreSQL 16 on GitHub Actions](https://github.com/teamyuuga/AdminPort/actions/runs/52957316249)
-using psql. [Issue #1](https://github.com/teamyuuga/AdminPort/issues/1) remains
-open until the Go module metadata is verified and the separate compiled runner
-suite passes on PostgreSQL 16. No live database was migrated.
+using psql. The [compiled runner job](https://github.com/teamyuuga/AdminPort/actions/runs/53022786925)
+also passed the isolated PostgreSQL 16 integration step, including repeat
+execution and rollback. The initial run identified missing dependency files.
+No live database was migrated.
+
+[Issue #2](https://github.com/teamyuuga/AdminPort/issues/2) adds the CLI
+setup flow. Use the administrator primary key to arbitrate simultaneous
+attempts. Do not rely on a separate check for an empty table.
