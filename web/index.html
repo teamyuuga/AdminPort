@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdminPort · Self-hosted analytics</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="brand" aria-label="AdminPort home">
+      <svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="currentColor"/>
+        <path d="M8 22v-6m8 6V8m8 14V12" stroke="var(--base)" stroke-width="3.6" stroke-linecap="round"/>
+      </svg>
+      AdminPort
+    </a>
+    <nav aria-label="Main">
+      <label class="mode" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>
+        </svg>
+        <select aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </label>
+      <a href="/login">Sign in <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main>
+    <section>
+      <p class="eyebrow">Self-hosted analytics</p>
+      <h1>Your work.<br><em>Your audience.</em></h1>
+      <p class="intro">See which projects draw people in and what they explore next. Keep analytics for all your sites on a server you control.</p>
+      <a class="action" href="https://github.com/teamyuuga/AdminPort#start-here">Explore the project <span aria-hidden="true">↗</span></a>
+    </section>
+    <figure>
+      <figcaption><span>Portfolio overview</span><small>Sample data</small></figcaption>
+      <div class="stats"><strong>1,284</strong> sessions</div>
+      <svg class="chart" viewBox="0 0 480 208" role="img" aria-label="Example week with 110 sessions Monday, 164 Tuesday, 132 Wednesday, 206 Thursday, 190 Friday, 260 Saturday and 222 Sunday.">
+        <defs>
+          <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
+            <stop stop-color="currentColor" stop-opacity=".28"/>
+            <stop offset="1" stop-color="currentColor" stop-opacity=".01"/>
+          </linearGradient>
+        </defs>
+        <path d="M12 16H468M12 76H468M12 136H468M12 196H468" stroke="var(--line)" stroke-dasharray="4 5"/>
+        <path d="M12 130C42 130 55 98 88 98S132 117 164 117S210 72 240 72S288 82 316 82S361 40 392 40S440 63 468 63V196H12Z" fill="url(#fill)"/>
+        <path d="M12 130C42 130 55 98 88 98S132 117 164 117S210 72 240 72S288 82 316 82S361 40 392 40S440 63 468 63" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4"/>
+        <circle cx="392" cy="40" r="12" fill="currentColor" opacity=".22"/>
+        <circle cx="392" cy="40" r="6" fill="var(--panel)" stroke="currentColor" stroke-width="3"/>
+      </svg>
+      <div class="days" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    </figure>
+  </main>
+  <footer>
+    <span>AdminPort</span>
+    <a href="https://github.com/teamyuuga/AdminPort">Source on GitHub ↗</a>
+  </footer>
+</body>
+</html>

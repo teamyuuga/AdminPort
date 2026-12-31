@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info:
+  title: AdminPort
+  version: 1.0.0
+  description: Initial route boundaries. No authenticated data is available yet.
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check process liveness
+      responses:
+        '200':
+          description: The HTTP process is responding.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                additionalProperties: false
+                properties:
+                  status:
+                    const: ok
+  /api/v1/admin:
+    get:
+      operationId: adminRoot
+      summary: Private administrator API boundary
+      responses:
+        '401':
+          description: Administrator authentication is required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                additionalProperties: false
+                properties:
+                  error:
+                    const: unauthorized
+        '413':
+          description: Request body exceeds the limit.

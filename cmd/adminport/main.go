@@ -6,15 +6,17 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/teamyuuga/AdminPort/internal/database"
+	"github.com/teamyuuga/AdminPort/internal/server"
 	"github.com/teamyuuga/AdminPort/migrations"
 	"golang.org/x/term"
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	var cancelRestore func() bool
 	// A terminal read may remain blocked after Ctrl+C. Restore echo before
 	// exiting even if the interrupt arrived during a hidden password prompt.
@@ -36,6 +38,13 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer) int {
+	if len(args) == 1 && args[0] == "serve" {
+		if err := server.Serve(ctx, os.Getenv("ADMINPORT_LISTEN")); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) == 1 && args[0] == "init" {
 		if err := initialize(ctx, os.Stdin, errOut); err != nil {
 			fmt.Fprintln(errOut, err)
@@ -45,7 +54,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		return 0
 	}
 	if len(args) != 1 || args[0] != "migrate" {
-		fmt.Fprintln(errOut, "usage: adminport migrate | init")
+		fmt.Fprintln(errOut, "usage: adminport migrate | init | serve")
 		return 2
 	}
 

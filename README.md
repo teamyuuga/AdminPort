@@ -13,12 +13,14 @@ The [PostgreSQL schema](migrations/00001_foundation.sql) and
 [migration command](docs/database.md#migration-command) passed standalone
 installation, repeat and failed-migration checks on PostgreSQL 16.
 The [administrator setup command](docs/database.md#administrator-setup)
-accepts one account from an interactive terminal. There is no HTTP service
-or production deployment yet.
+accepts one account from an interactive terminal. The [native server](docs/server.md)
+serves embedded public pages with System, Dark and Light themes. Its private
+routes deny access until authentication is implemented. No production deployment
+has been initialized.
 
-**Next step — [#3 · Serve the public page and protect private routes](https://github.com/teamyuuga/AdminPort/issues/3).**
-Serve the embedded landing and login pages, expose minimal health information
-and deny unauthenticated dashboard and administrative API requests.
+**Next step — [#4 · Implement login and device sessions](https://github.com/teamyuuga/AdminPort/issues/4).**
+Verify credential checks, throttling, secure cookies, CSRF protection, expiry
+and revocation before granting access to any private surface.
 
 | Question | Where to look |
 | --- | --- |

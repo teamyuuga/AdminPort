@@ -57,6 +57,19 @@ jobs:
       - run: go test -race ./...
       - name: Test migrations and interactive setup against an isolated cluster
         run: python3 tests/database/check.py --runner
+      - name: Check embedded pages in desktop and mobile Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          go build -mod=readonly -o "$RUNNER_TEMP/adminport" ./cmd/adminport
+          cd "$RUNNER_TEMP"
+          ./adminport serve &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8040/health
+          NODE_PATH="$RUNNER_TEMP/node_modules" node "$GITHUB_WORKSPACE/tests/browser/public.cjs"
+          kill -TERM "$pid"
+          wait "$pid"
+          trap - EXIT
       - name: Require clean module metadata and formatting
         run: |
           git add --intent-to-add go.sum
