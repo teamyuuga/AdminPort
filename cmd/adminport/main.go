@@ -20,8 +20,16 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer) int {
+	if len(args) == 1 && args[0] == "init" {
+		if err := initialize(ctx, os.Stdin, errOut); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		fmt.Fprintln(out, "administrator created")
+		return 0
+	}
 	if len(args) != 1 || args[0] != "migrate" {
-		fmt.Fprintln(errOut, "usage: adminport migrate")
+		fmt.Fprintln(errOut, "usage: adminport migrate | init")
 		return 2
 	}
 
