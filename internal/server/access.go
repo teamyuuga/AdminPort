@@ -76,6 +76,7 @@ func (a *accessControl) login(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
@@ -83,8 +84,10 @@ func (a *accessControl) login(w http.ResponseWriter, r *http.Request) {
 		failure(w, 400, "invalid_request")
 		return
 	}
-	fresh, err := a.sessions.Login(r.Context(), strings.TrimSpace(input.Email), []byte(input.Password), token(r))
+	fresh, err := a.sessions.Login(r.Context(), strings.TrimSpace(input.Email), []byte(input.Password), token(r), input.Code)
 	switch {
+	case errors.Is(err, auth.ErrFactor):
+		failure(w, 401, "factor_required")
 	case errors.Is(err, auth.ErrLimited):
 		failure(w, 429, "try_later")
 	case errors.Is(err, auth.ErrInvalid):
@@ -145,6 +148,10 @@ func deny(w http.ResponseWriter, r *http.Request, page bool) {
 
 func (a *accessControl) admin(w http.ResponseWriter, r *http.Request, current, raw string) {
 	const base = "/api/v1/admin/sessions"
+	if r.Method == "POST" && (r.URL.Path == "/api/v1/admin/mfa/begin" || r.URL.Path == "/api/v1/admin/mfa/confirm") {
+		a.enroll(w, r, current, raw)
+		return
+	}
 	if r.Method == "GET" && (r.URL.Path == base || r.URL.Path == "/api/v1/admin") {
 		devices, err := a.sessions.Devices(r.Context(), current)
 		if err != nil {
@@ -181,4 +188,39 @@ func (a *accessControl) admin(w http.ResponseWriter, r *http.Request, current, r
 		http.SetCookie(w, sessionCookie(""))
 	}
 	w.WriteHeader(204)
+}
+
+func (a *accessControl) enroll(w http.ResponseWriter, r *http.Request, current, raw string) {
+	var input struct {
+		Password string `json:"password"`
+		Code     string `json:"code"`
+		Ticket   string `json:"ticket"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
+		failure(w, 400, "invalid_request")
+		return
+	}
+	var value any
+	var err error
+	if strings.HasSuffix(r.URL.Path, "/begin") {
+		value, err = a.sessions.BeginEnrollment(r.Context(), current, []byte(input.Password))
+	} else {
+		value, err = a.sessions.ConfirmEnrollment(r.Context(), current, raw, input.Ticket, input.Code)
+		if err == nil {
+			http.SetCookie(w, sessionCookie(""))
+		}
+	}
+	switch {
+	case errors.Is(err, auth.ErrLimited):
+		failure(w, 429, "try_later")
+	case errors.Is(err, auth.ErrInvalid), errors.Is(err, auth.ErrSession):
+		failure(w, 400, "invalid_enrollment")
+	case err != nil:
+		failure(w, 503, "unavailable")
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(value)
+	}
 }

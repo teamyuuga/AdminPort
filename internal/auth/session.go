@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -24,6 +25,7 @@ var (
 
 type Sessions struct {
 	db    *sql.DB
+	box   cipher.AEAD
 	slots chan struct{}
 	mu    sync.Mutex
 	fails int
@@ -93,7 +95,7 @@ func digestToken(token string) []byte {
 	return d[:]
 }
 
-func (s *Sessions) Login(ctx context.Context, email string, password []byte, old string) (string, error) {
+func (s *Sessions) Login(ctx context.Context, email string, password []byte, old, code string) (string, error) {
 	if !s.enter(time.Now()) {
 		return "", ErrLimited
 	}
@@ -104,8 +106,7 @@ func (s *Sessions) Login(ctx context.Context, email string, password []byte, old
 		return "", err
 	}
 	// Pay the same password cost even for an unknown email or empty installation.
-	// An enrolled account cannot bypass the forthcoming MFA challenge.
-	if !verify(password, account.PasswordHash) || email != account.Email || account.Mfa {
+	if !verify(password, account.PasswordHash) || email != account.Email {
 		s.outcome(time.Now(), false)
 		if err := q.RecordAuth(ctx, queries.RecordAuthParams{Action: "login", Succeeded: false}); err != nil {
 			return "", err
@@ -122,8 +123,27 @@ func (s *Sessions) Login(ctx context.Context, email string, password []byte, old
 	if err != nil {
 		return "", err
 	}
-	if current.Email != account.Email || current.PasswordHash != account.PasswordHash || current.Mfa {
+	if current.Email != account.Email || current.PasswordHash != account.PasswordHash || current.Mfa != account.Mfa {
 		return "", ErrInvalid
+	}
+	if current.Mfa {
+		if code == "" {
+			return "", ErrFactor
+		}
+		ok, err := s.factor(ctx, q, code)
+		if err != nil {
+			return "", err
+		}
+		if err := q.RecordAuth(ctx, queries.RecordAuthParams{Action: "mfa.challenge", Succeeded: ok}); err != nil {
+			return "", err
+		}
+		if !ok {
+			s.outcome(time.Now(), false)
+			if err := tx.Commit(); err != nil {
+				return "", err
+			}
+			return "", ErrInvalid
+		}
 	}
 	if prior := digestToken(old); prior != nil {
 		if _, err := q.RevokeToken(ctx, prior); err != nil {
