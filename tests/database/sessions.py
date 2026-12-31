@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
 import json
+from pathlib import Path
 import socket
 import subprocess
 import time
@@ -111,6 +112,16 @@ def check_sessions(app, cwd, env, sql, password):
         if sql("SELECT count(*) FROM audit_logs WHERE action='session.revoked_all' AND succeeded;") != "1":
             raise RuntimeError("missing revocation audit")
         print("Login, throttling, rotation, CSRF, expiry, device cap and revocations passed.")
+        if env.get("TEST_BROWSER") == "1":
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048",
+                            "-keyout", "browser.key", "-out", "browser.crt",
+                            "-days", "1", "-nodes", "-subj", "/CN=127.0.0.1"],
+                           cwd=cwd, check=True, stderr=subprocess.DEVNULL)
+            script = Path(__file__).resolve().parents[1] / "browser" / "sessions.cjs"
+            subprocess.run(["node", script], cwd=cwd, check=True, timeout=90,
+                           env={**env, "AP_TEST_EMAIL": email, "AP_TEST_PORT": str(port),
+                                "AP_TEST_PASSWORD": password.decode()})
+            print("HTTPS browser sign-in and logout passed.")
     finally:
         proc.terminate()
         out, err = proc.communicate(timeout=15)

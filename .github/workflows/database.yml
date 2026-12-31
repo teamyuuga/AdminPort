@@ -55,11 +55,15 @@ jobs:
           go mod verify
       - run: go vet ./...
       - run: go test -race ./...
-      - name: Test migrations and interactive setup against an isolated cluster
+      - name: Install browser test tools
+        run: npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+      - name: Test migrations, setup and authenticated browser sessions
+        env:
+          TEST_BROWSER: "1"
+          NODE_PATH: ${{ runner.temp }}/node_modules
         run: python3 tests/database/check.py --runner
       - name: Check embedded pages in desktop and mobile Chrome
         run: |
-          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
           go build -mod=readonly -o "$RUNNER_TEMP/adminport" ./cmd/adminport
           cd "$RUNNER_TEMP"
           ./adminport serve &

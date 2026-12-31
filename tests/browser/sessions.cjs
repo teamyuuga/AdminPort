@@ -1,0 +1,63 @@
+// Loopback-only HTTPS test proxy. A disposable certificate and the temporary
+// database user's synthetic login are supplied by the test harness.
+const https = require("node:https");
+const http = require("node:http");
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright-core");
+
+const { AP_TEST_PORT: port, AP_TEST_EMAIL: email, AP_TEST_PASSWORD: password } = process.env;
+const origin = "https://admin.example.invalid";
+const proxy = https.createServer({
+  cert: fs.readFileSync("browser.crt"),
+  key: fs.readFileSync("browser.key"),
+}, (req, res) => {
+  const headers = { ...req.headers, host: "admin.example.invalid" };
+  if (headers.origin === "https://127.0.0.1:" + proxy.address().port) headers.origin = origin;
+  const forward = http.request({
+    hostname: "127.0.0.1", port, path: req.url, method: req.method, headers,
+  }, upstream => {
+    res.writeHead(upstream.statusCode, upstream.headers);
+    upstream.pipe(res);
+  });
+  forward.on("error", () => { res.writeHead(502); res.end(); });
+  req.pipe(forward);
+});
+
+async function check() {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const site = "https://127.0.0.1:" + proxy.address().port;
+    for (const width of [390, 1280]) {
+      const page = await browser.newPage({
+        ignoreHTTPSErrors: true,
+        viewport: { width, height: 880 },
+        colorScheme: width === 390 ? "dark" : "light",
+      });
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.goto(site + "/dashboard");
+      assert.equal(page.url(), site + "/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill(password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.waitForURL(site + "/dashboard");
+      await page.getByText(/This device/).first().waitFor();
+      assert.equal(await page.evaluate(() => document.cookie), "");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.getByRole("button", { name: "Sign out everywhere" }).click();
+      await page.waitForURL(site + "/login");
+      assert.equal((await page.context().cookies()).length, 0);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}
+proxy.listen(0, "127.0.0.1", () => {
+  check().catch(error => {
+    console.error(error.message.split("\n")[0]);
+    process.exitCode = 1;
+  }).finally(() => proxy.close());
+});

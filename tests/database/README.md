@@ -52,3 +52,11 @@ The test checks hidden entry, password mismatch, rejection of piped input,
 redacted authentication failure, rollback on a failed audit insert, a single
 successful account, a matching audit event and rejection of a repeat attempt.
 The Windows harness skips only this POSIX terminal suite. Linux CI runs it.
+
+The SQL harness also applies, reverses and reapplies migration 00002.
+The POSIX suite starts the server on an ephemeral loopback port with the
+second disposable database and tests login, throttling, cross-origin
+rejection, token replacement, session expiry, device limits and revocation.
+In CI, `TEST_BROWSER=1` adds a Chrome test through a temporary loopback
+HTTPS proxy. It needs OpenSSL, Node and playwright-core on NODE_PATH.
+The self-signed certificate is scoped to the disposable test directory.

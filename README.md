@@ -14,13 +14,13 @@ The [PostgreSQL schema](migrations/00001_foundation.sql) and
 installation, repeat and failed-migration checks on PostgreSQL 16.
 The [administrator setup command](docs/database.md#administrator-setup)
 accepts one account from an interactive terminal. The [native server](docs/server.md)
-serves embedded public pages with System, Dark and Light themes. Its private
-routes deny access until authentication is implemented. No production deployment
-has been initialized.
+serves embedded pages with System, Dark and Light themes. Configured
+installations support password sign-in and device revocation. No production
+deployment has been initialized.
 
-**Next step — [#4 · Implement login and device sessions](https://github.com/teamyuuga/AdminPort/issues/4).**
-Verify credential checks, throttling, secure cookies, CSRF protection, expiry
-and revocation before granting access to any private surface.
+**Next step — [#5 · Add optional TOTP and operator recovery](https://github.com/teamyuuga/AdminPort/issues/5).**
+Protect second-factor secrets, verify one-time recovery codes and revoke
+existing sessions after operator recovery.
 
 | Question | Where to look |
 | --- | --- |
