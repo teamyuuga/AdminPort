@@ -2,7 +2,36 @@ openapi: 3.1.0
 info:
   title: AdminPort
   version: 1.0.0
-  description: Initial route boundaries. No authenticated data is available yet.
+  description: Authentication and administrative device management. Writes require exact same-origin JSON requests.
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-adminport
+  parameters:
+    write:
+      in: header
+      name: X-AdminPort-Request
+      required: true
+      schema: {type: string, const: "1"}
+  responses:
+    devices:
+      description: Active sessions for the administrator
+      content:
+        application/json:
+          schema:
+            type: array
+            maxItems: 5
+            items:
+              type: object
+              required: [id, created_at, last_seen_at, expires_at, current]
+              properties:
+                id: {type: string, format: uuid}
+                created_at: {type: string, format: date-time}
+                last_seen_at: {type: string, format: date-time}
+                expires_at: {type: string, format: date-time}
+                current: {type: boolean}
 paths:
   /health:
     get:
@@ -20,11 +49,68 @@ paths:
                 properties:
                   status:
                     const: ok
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      parameters:
+        - $ref: '#/components/parameters/write'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password, writeOnly: true}
+      responses:
+        '204': {description: Signed in with a new session cookie}
+        '400': {description: Invalid JSON request}
+        '401': {description: Invalid credentials}
+        '403': {description: Disallowed request}
+        '429': {description: Try again later}
+        '503': {description: Authentication unavailable}
+  /api/v1/admin/sessions:
+    get:
+      operationId: listSessions
+      security: [{session: []}]
+      responses:
+        '200': {$ref: '#/components/responses/devices'}
+        '401': {description: Authentication required}
+    delete:
+      operationId: logoutEverywhere
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/write'
+      responses:
+        '204': {description: All sessions revoked}
+        '401': {description: Authentication required}
+        '403': {description: Disallowed request}
+  /api/v1/admin/sessions/{device}:
+    delete:
+      operationId: revokeSession
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/write'
+        - name: device
+          in: path
+          required: true
+          schema:
+            oneOf: [{type: string, format: uuid}, {const: current}]
+      responses:
+        '204': {description: Device signed out}
+        '401': {description: Authentication required}
+        '403': {description: Disallowed request}
+        '404': {description: Session not found}
   /api/v1/admin:
     get:
       operationId: adminRoot
+      security: [{session: []}]
       summary: Private administrator API boundary
       responses:
+        '200': {$ref: '#/components/responses/devices'}
         '401':
           description: Administrator authentication is required.
           content:

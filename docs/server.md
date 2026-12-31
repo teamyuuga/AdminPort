@@ -10,14 +10,45 @@ loopback IPs with a nonzero port. Set `ADMINPORT_LISTEN` to change the default
 | Path | Current behavior |
 | --- | --- |
 | / | Public product page with a synthetic chart |
-| /login | Sign-in availability page. No credentials are accepted yet. |
+| /login | Sign-in when configured, otherwise an availability notice |
 | /health | Process liveness only. Never reports a database or user state. |
-| /dashboard and descendants | 303 to the fixed /login path |
-| /api/v1/admin and descendants | 401 JSON without a login redirect |
+| /dashboard and descendants | Server session required. Redirect unauthenticated visitors to /login. |
+| /api/v1/admin and descendants | Require a valid session and return JSON errors |
 
-See the [initial API contract](api/v1/openapi.yaml). Before enabling sign-in,
-issue #4 must validate sessions on the server. Neither request headers nor
-browser state can grant access in this preview.
+See the [API contract](api/v1/openapi.yaml). The preview needs both
+`ADMINPORT_ORIGIN` and `ADMINPORT_DATABASE_URL` unset. For authenticated
+operation run migrations through 00002 and [initialize the administrator](database.md#administrator-setup)
+first. Set both values on the service. Use a dedicated runtime database role
+with access to the administrator record, session management and audit inserts.
+Use the exact external HTTPS origin, such as `https://admin.example.invalid`,
+in lower case without a path, trailing slash or default port. Forward the
+same Host header. Serve the login page only through the trusted TLS endpoint.
+
+## Sign-in and revocation
+
+Open /login and enter the configured email and password. The email must match
+the setup address. Each login issues a fresh random host-only cookie and
+invalidates the old cookie on that browser. Only token digests are stored in
+PostgreSQL. The device list uses separate UUIDs. Sign out one session, the
+current session or all sessions on /dashboard. Enrolled MFA accounts are
+denied until challenge support lands. No remember-me option is enabled.
+
+Sessions expire after 30 minutes of inactivity or 12 hours total. The sixth
+active login revokes the oldest active session. The single service process
+permits at most two password checks at once. An incorrect login triggers a
+shared cooldown of 250 ms, doubling up to 32 seconds. Throttled requests
+cannot extend it. The delay resets after a success or five quiet minutes.
+Because this limiter is shared, unsuccessful login traffic can delay a real
+operator. Add rate limits at the trusted HTTPS edge before public deployment.
+
+State changes require the configured Origin, a matching Host, JSON content
+type and `X-AdminPort-Request: 1`. The service does not grant cross-origin
+access to private routes. It rejects conflicting fetch metadata. The session
+cookie uses Secure, HttpOnly, SameSite=Strict and Path=/ with no Domain.
+See the OWASP [session](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+and [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+guidance. Test the exact origin and sibling-subdomain isolation after any
+proxy changes.
 
 The theme defaults to System through a CSS media query. Explicit Dark and
 Light choices are saved in local storage under `adminport.theme`. Choosing
@@ -56,7 +87,7 @@ certificate and public HTTPS health response independently.
 
 The Go server has a 16 KiB header budget, a 64 KiB body reader limit and
 5/10/15/45 second header, read, write and idle timeouts. The proxy must also
-limit streamed bodies. There are no request body consumers yet. Public pages
+limit streamed bodies. Login JSON is limited to 4 KiB. Public pages
 load only embedded same-origin assets. Responses prohibit framing, disable
 MIME sniffing, omit referrers and disable storage by HTTP caches. Camera,
 microphone and geolocation are disabled.
