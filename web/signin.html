@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdminPort · Administrator sign-in</title>
+  <script src="/theme.js"></script>
+  <script defer src="/account.js"></script>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="brand" aria-label="AdminPort home">
+      <svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="currentColor"/>
+        <path d="M8 22v-6m8 6V8m8 14V12" stroke="var(--base)" stroke-width="3.6" stroke-linecap="round"/>
+      </svg>
+      AdminPort
+    </a>
+    <nav aria-label="Main">
+      <label class="mode" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>
+        </svg>
+        <select aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </label>
+      <a href="/">Home</a>
+    </nav>
+  </header>
+  <main class="login">
+    <section>
+      <p class="eyebrow">Private dashboard</p>
+      <h1>Administrator <em>sign-in</em></h1>
+      <form id="signin" method="post" action="/api/v1/auth/login">
+        <label>Email<input type="email" name="email" autocomplete="username" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <p role="alert"></p>
+        <button class="action" disabled>Sign in <span aria-hidden="true">→</span></button>
+        <noscript>Enable JavaScript to sign in.</noscript>
+      </form>
+    </section>
+  </main>
+  <footer>
+    <span>AdminPort</span>
+    <a href="https://github.com/teamyuuga/AdminPort">Source on GitHub ↗</a>
+  </footer>
+</body>
+</html>

@@ -12,7 +12,7 @@ import (
 )
 
 func TestPublicSurface(t *testing.T) {
-	handler := routes()
+	handler := routes(nil)
 	for path, marker := range map[string]string{
 		"/": "Sample data", "/login": "No credentials are being collected",
 		"/theme.js": "adminport.theme", "/site.css": "prefers-color-scheme",
@@ -40,7 +40,7 @@ func TestPublicSurface(t *testing.T) {
 }
 
 func TestPrivateRoutesDenyDirectRequests(t *testing.T) {
-	handler := routes()
+	handler := routes(nil)
 	for _, method := range []string{"GET", "POST", "DELETE", "OPTIONS", "HEAD"} {
 		for _, path := range []string{"/dashboard", "/dashboard/", "/dashboard/sites/1", "/api/v1/admin", "/api/v1/admin/", "/api/v1/admin/sites/1"} {
 			r := httptest.NewRequest(method, path+"?next=https://example.invalid", nil)
@@ -76,7 +76,7 @@ func TestLimits(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("POST", "/", strings.NewReader(strings.Repeat("x", 65537)))
-	routes().ServeHTTP(w, r)
+	routes(nil).ServeHTTP(w, r)
 	if w.Code != http.StatusRequestEntityTooLarge {
 		t.Fatal("did not reject oversized request")
 	}

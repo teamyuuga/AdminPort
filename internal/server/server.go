@@ -9,9 +9,12 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/teamyuuga/AdminPort/internal/auth"
+	"github.com/teamyuuga/AdminPort/internal/database"
 	"github.com/teamyuuga/AdminPort/web"
 )
 
@@ -23,12 +26,25 @@ func Serve(ctx context.Context, address string) error {
 	if err != nil || !addr.Addr().IsLoopback() || addr.Port() == 0 {
 		return errors.New("ADMINPORT_LISTEN requires a loopback IP address and nonzero port")
 	}
+	var access *accessControl
+	origin, dsn := os.Getenv("ADMINPORT_ORIGIN"), os.Getenv("ADMINPORT_DATABASE_URL")
+	if origin != "" || dsn != "" {
+		if !validOrigin(origin) {
+			return errors.New("set ADMINPORT_ORIGIN to the exact HTTPS origin without a trailing slash")
+		}
+		db, err := database.Open(ctx, dsn)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		access = &accessControl{origin, auth.NewSessions(db)}
+	}
 	listener, err := net.Listen("tcp", addr.String())
 	if err != nil {
 		return errors.New("cannot open AdminPort listener")
 	}
 	slog.Info("AdminPort listening", "address", listener.Addr().String())
-	return run(ctx, listener, routes())
+	return run(ctx, listener, routes(access))
 }
 
 func run(ctx context.Context, listener net.Listener, handler http.Handler) error {
@@ -59,11 +75,16 @@ func run(ctx context.Context, listener net.Listener, handler http.Handler) error
 	}
 }
 
-func routes() http.Handler {
+func routes(access *accessControl) http.Handler {
 	r := chi.NewRouter()
 	r.Use(protect)
+	login := "login.html"
+	if access != nil {
+		login = "signin.html"
+	}
 	for path, file := range map[string]string{
-		"/": "index.html", "/login": "login.html", "/theme.js": "theme.js", "/site.css": "site.css",
+		"/": "index.html", "/login": login, "/theme.js": "theme.js", "/site.css": "site.css",
+		"/account.js": "account.js",
 	} {
 		body, err := web.Public.ReadFile(file)
 		if err != nil {
@@ -71,7 +92,7 @@ func routes() http.Handler {
 		}
 		media := "text/html"
 		switch path {
-		case "/theme.js":
+		case "/theme.js", "/account.js":
 			media = "text/javascript"
 		case "/site.css":
 			media = "text/css"
@@ -94,16 +115,9 @@ func routes() http.Handler {
 	r.Get("/health", health)
 	r.Head("/health", health)
 
-	// Fail closed until PostgreSQL session validation is available. Mount
-	// both subtrees as units so direct and nested requests have one boundary.
-	r.Mount("/dashboard", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		http.Redirect(w, req, "/login", http.StatusSeeOther)
-	}))
-	r.Mount("/api/v1/admin", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = io.WriteString(w, `{"error":"unauthorized"}`)
-	}))
+	r.Post("/api/v1/auth/login", access.login)
+	r.Mount("/dashboard", access.private(true))
+	r.Mount("/api/v1/admin", access.private(false))
 	return r
 }
 
