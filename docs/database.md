@@ -120,8 +120,9 @@ anonymous aggregates after raw retention, suppressing small identifiable groups.
 ## Next ticket
 
 **Implement the Go migration command.** The SQL passed the [isolated checks](../tests/database/README.md)
-on PostgreSQL 19 using psql. The actual Goose runner and PostgreSQL 16 remain
-unverified. No live database was migrated.
+on PostgreSQL 19 locally and [PostgreSQL 16 on GitHub Actions](https://github.com/teamyuuga/AdminPort/actions/runs/52957316249)
+using psql. [Issue #1](https://github.com/teamyuuga/AdminPort/issues/1) covers the
+Goose runner, which remains unverified. No live database was migrated.
 
 - Initialize the Go module and embed the migration files in the binary.
 - Add `adminport migrate` using Goose and pgx. Fail cleanly on missing settings

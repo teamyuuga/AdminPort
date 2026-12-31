@@ -1,0 +1,30 @@
+name: Bug report
+description: Describe reproducible behavior that differs from the intended result.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use [private reporting](https://github.com/teamyuuga/AdminPort/security/advisories/new) for security issues.
+        Use synthetic data. Remove secrets, IP addresses and visitor information.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Include OS, PostgreSQL version or browser when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Minimal reproduction
+      description: List the steps from a known starting state.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Include the impact and any sanitized error message.
+    validations:
+      required: true
