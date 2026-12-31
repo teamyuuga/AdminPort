@@ -66,7 +66,7 @@ def test_command(work, port):
     # Build in a temporary copy so a synthetic failure can never enter a release.
     src = work / "source"
     src.mkdir()
-    for name in ("cmd", "migrations", "internal"):
+    for name in ("cmd", "migrations", "internal", "web"):
         shutil.copytree(root / name, src / name)
     for name in ("go.mod", "go.sum"):
         shutil.copyfile(root / name, src / name)
