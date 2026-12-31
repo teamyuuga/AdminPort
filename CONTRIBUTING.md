@@ -41,10 +41,12 @@ docs, test, refactor, chore or ci. The scope is optional. Examples:
    design changes under [docs/decisions](docs/decisions).
 4. Open a PR against main. State what you tested and link the issue. Use
    `Refs #1` for partial work and `Closes #1` only when complete.
-5. Resolve review threads and wait for required checks. Maintainers review
+5. Resolve review threads and keep the PR up to date with main. Wait for the
+   required PostgreSQL 16 foundation check. Maintainers review
    external changes. When working alone, review the Files changed tab and
-   check the acceptance criteria before merging. Prefer squash merge with a
-   descriptive title. Never publish unreviewed production data as test evidence.
+   check the acceptance criteria before merging. Main requires a squash merge
+   through a PR. Force pushes and deletion of main are blocked. No second
+   reviewer is required. Never publish production data as test evidence.
 
 ## Pause or finish
 
