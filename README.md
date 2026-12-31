@@ -7,12 +7,13 @@ for multiple sites managed by a single administrator.
 
 ## Start here
 
-**Current milestone — database design.** The architecture, tracking requirements,
-authentication model and versioning policy are agreed. No application code,
-migrations or runnable release exist yet.
+**Current milestone — database foundation.** The initial [PostgreSQL schema](migrations/00001_foundation.sql)
+and [isolated SQL checks](tests/database/README.md) are in place. No runnable
+Go service or production deployment exists yet.
 
-**Next step:** [Decide how sites, visitors and sessions relate](docs/database.md).
-Start with the three example visits and check what the dashboard can honestly count.
+**Next step — implement the migration runner.** Initialize the Go module, embed
+the migrations and add `adminport migrate` using Goose. Check a fresh install
+and a repeat run on disposable PostgreSQL 16. Follow [the database handoff](docs/database.md#next-ticket).
 
 | Question | Where to look |
 | --- | --- |
@@ -20,8 +21,10 @@ Start with the three example visits and check what the dashboard can honestly co
 | How does it run on a small VPS? | [Architecture](docs/architecture.md) |
 | Who can access what? | [Decision 001 · Authentication and security](docs/decisions/001-auth.md) |
 | Can an older tracker still send events? | [Decision 002 · API and SDK versioning](docs/decisions/002-versioning.md) |
+| How are visits counted and isolated? | [Database design](docs/database.md) and [Decision 003](docs/decisions/003-storage.md) |
+| How should a coding agent resume? | [Agent instructions](AGENTS.md) |
 | What work is outstanding? | [Open issues](https://github.com/teamyuuga/AdminPort/issues) |
-| What actually shipped? | [Commit history](https://github.com/teamyuuga/AdminPort/commits/main/) |
+| What changed? | [Commit history](https://github.com/teamyuuga/AdminPort/commits/main/) |
 
 ### Keeping this useful
 
