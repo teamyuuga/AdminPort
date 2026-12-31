@@ -40,6 +40,26 @@
       <p role="status" aria-live="polite">Loading sessions…</p>
       <ul id="sessions"></ul>
       <button id="signout-all" class="action" disabled>Sign out everywhere</button>
+      <section id="factor" hidden>
+        <h2>Two-step verification</h2>
+        <p id="factor-message" role="status"></p>
+        <form id="enroll" method="post" hidden>
+          <label>Confirm your password<input type="password" autocomplete="current-password" required></label>
+          <button class="action">Set up authenticator</button>
+        </form>
+        <form id="confirm" method="post" hidden>
+          <p>Enter this setup key in your authenticator app as a time-based account. Keep it private.</p>
+          <code id="setup-key"></code>
+          <label>Six-digit code<input inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label>
+          <button class="action">Verify and sign out all devices</button>
+        </form>
+      </section>
+      <section id="codes" hidden>
+        <h2>Save your recovery codes</h2>
+        <p>All devices are signed out. Store these single-use codes in a password manager. You will only see them once.</p>
+        <pre></pre>
+        <a href="/login" class="action">I saved the codes. Sign in</a>
+      </section>
     </section>
   </main>
   <footer>

@@ -175,12 +175,12 @@ with tempfile.TemporaryDirectory(prefix="adminport-check-") as tmp:
                 run("psql", "-X", "-w", "-v", "ON_ERROR_STOP=1", "-1",
                     "-h", "127.0.0.1", "-p", port, "-U", "ap_test",
                     "-d", "postgres", "-f", "-", script=statement)
-            device_sql = (root / "migrations/00002_session_devices.sql").read_text(encoding="utf8")
-            add, remove = device_sql.split("-- +goose Down")
-            for statement in (add, remove, add):
-                run("psql", "-X", "-w", "-v", "ON_ERROR_STOP=1", "-1",
-                    "-h", "127.0.0.1", "-p", port, "-U", "ap_test",
-                    "-d", "postgres", "-f", "-", script=statement)
+            for migration in sorted((root / "migrations").glob("[0-9]*.sql"))[1:]:
+                add, remove = migration.read_text(encoding="utf8").split("-- +goose Down")
+                for statement in (add, remove, add):
+                    run("psql", "-X", "-w", "-v", "ON_ERROR_STOP=1", "-1",
+                        "-h", "127.0.0.1", "-p", port, "-U", "ap_test",
+                        "-d", "postgres", "-f", "-", script=statement)
     finally:
         run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
         if process is not None:

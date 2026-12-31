@@ -38,29 +38,7 @@ func initialize(ctx context.Context, in *os.File, prompts io.Writer) error {
 	if !validEmail(email) {
 		return errors.New("enter one valid email address")
 	}
-	read := func(prompt string) ([]byte, error) {
-		fmt.Fprint(prompts, prompt)
-		value, err := term.ReadPassword(fd)
-		fmt.Fprintln(prompts)
-		if err != nil {
-			return nil, errors.New("could not read password")
-		}
-		return value, nil
-	}
-	password, err := read("Password: ")
-	if err != nil {
-		return err
-	}
-	defer clear(password)
-	confirm, err := read("Confirm password: ")
-	if err != nil {
-		return err
-	}
-	defer clear(confirm)
-	if !bytes.Equal(password, confirm) {
-		return errors.New("passwords do not match")
-	}
-	hash, err := auth.HashPassword(password)
+	hash, err := readNewPassword(fd, prompts)
 	if err != nil {
 		return err
 	}
@@ -82,4 +60,30 @@ func initialize(ctx context.Context, in *os.File, prompts io.Writer) error {
 		return errors.New("an administrator already exists")
 	}
 	return nil
+}
+
+func readNewPassword(fd int, prompts io.Writer) (string, error) {
+	read := func(prompt string) ([]byte, error) {
+		fmt.Fprint(prompts, prompt)
+		value, err := term.ReadPassword(fd)
+		fmt.Fprintln(prompts)
+		if err != nil {
+			return nil, errors.New("could not read password")
+		}
+		return value, nil
+	}
+	password, err := read("Password: ")
+	if err != nil {
+		return "", err
+	}
+	defer clear(password)
+	confirm, err := read("Confirm password: ")
+	if err != nil {
+		return "", err
+	}
+	defer clear(confirm)
+	if !bytes.Equal(password, confirm) {
+		return "", errors.New("passwords do not match")
+	}
+	return auth.HashPassword(password)
 }

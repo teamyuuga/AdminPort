@@ -177,7 +177,7 @@ The singleton key and a single SQL statement create the account and record
 `admin.init` atomically. A conflict leaves the original credentials in place.
 If a connection drops, have the operator confirm the administrator row and audit
 event before retrying. Retrying cannot overwrite an existing administrator.
-There is no public setup path. Operator recovery is tracked in issue #5.
+There is no public setup path. See [operator recovery](recovery.md).
 
 ## Verification
 

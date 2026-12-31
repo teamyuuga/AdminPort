@@ -15,12 +15,13 @@ installation, repeat and failed-migration checks on PostgreSQL 16.
 The [administrator setup command](docs/database.md#administrator-setup)
 accepts one account from an interactive terminal. The [native server](docs/server.md)
 serves embedded pages with System, Dark and Light themes. Configured
-installations support password sign-in and device revocation. No production
+installations support password sign-in, [optional TOTP and recovery](docs/recovery.md)
+and device revocation. No production
 deployment has been initialized.
 
-**Next step — [#5 · Add optional TOTP and operator recovery](https://github.com/teamyuuga/AdminPort/issues/5).**
-Protect second-factor secrets, verify one-time recovery codes and revoke
-existing sessions after operator recovery.
+**Next step — [#6 · Manage sites, allowed origins and privacy settings](https://github.com/teamyuuga/AdminPort/issues/6).**
+Create sites with tracking disabled. Validate exact origins, enforce independent
+settings and verify isolation using two synthetic sites.
 
 | Question | Where to look |
 | --- | --- |

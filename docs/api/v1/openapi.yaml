@@ -65,13 +65,90 @@ paths:
               properties:
                 email: {type: string, format: email}
                 password: {type: string, format: password, writeOnly: true}
+                code: {type: string, writeOnly: true, description: Authenticator or one-time recovery code}
       responses:
         '204': {description: Signed in with a new session cookie}
         '400': {description: Invalid JSON request}
-        '401': {description: Invalid credentials}
+        '401': {description: Invalid credentials or factor_required. A challenge grants no session.}
         '403': {description: Disallowed request}
         '429': {description: Try again later}
         '503': {description: Authentication unavailable}
+  /api/v1/admin/mfa:
+    get:
+      operationId: factorStatus
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Enrollment availability and current state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, enabled]
+                properties:
+                  available: {type: boolean}
+                  enabled: {type: boolean}
+        '401': {description: Authentication required}
+  /api/v1/admin/mfa/begin:
+    post:
+      operationId: beginEnrollment
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/write'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {type: string, format: password, writeOnly: true}
+      responses:
+        '200':
+          description: Private authenticator setup key and five-minute session-bound ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secret, ticket]
+                properties:
+                  secret: {type: string}
+                  ticket: {type: string}
+        '400': {description: Invalid enrollment}
+        '401': {description: Authentication required}
+        '403': {description: Disallowed request}
+        '429': {description: Try again later}
+        '503': {description: Enrollment unavailable}
+  /api/v1/admin/mfa/confirm:
+    post:
+      operationId: confirmEnrollment
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/write'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket, code]
+              properties:
+                ticket: {type: string, writeOnly: true}
+                code: {type: string, pattern: '^[0-9]{6}$', writeOnly: true}
+      responses:
+        '200':
+          description: Recovery codes shown once. All sessions are revoked.
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 10
+                maxItems: 10
+                items: {type: string}
+        '400': {description: Invalid or expired enrollment}
+        '401': {description: Authentication required}
+        '403': {description: Disallowed request}
   /api/v1/admin/sessions:
     get:
       operationId: listSessions

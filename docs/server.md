@@ -17,7 +17,7 @@ loopback IPs with a nonzero port. Set `ADMINPORT_LISTEN` to change the default
 
 See the [API contract](api/v1/openapi.yaml). The preview needs both
 `ADMINPORT_ORIGIN` and `ADMINPORT_DATABASE_URL` unset. For authenticated
-operation run migrations through 00002 and [initialize the administrator](database.md#administrator-setup)
+operation run migrations through 00003 and [initialize the administrator](database.md#administrator-setup)
 first. Set both values on the service. Use a dedicated runtime database role
 with access to the administrator record, session management and audit inserts.
 Use the exact external HTTPS origin, such as `https://admin.example.invalid`,
@@ -30,8 +30,9 @@ Open /login and enter the configured email and password. The email must match
 the setup address. Each login issues a fresh random host-only cookie and
 invalidates the old cookie on that browser. Only token digests are stored in
 PostgreSQL. The device list uses separate UUIDs. Sign out one session, the
-current session or all sessions on /dashboard. Enrolled MFA accounts are
-denied until challenge support lands. No remember-me option is enabled.
+current session or all sessions on /dashboard. Configure
+[two-step verification and operator recovery](recovery.md) before going
+live. No remember-me option is enabled.
 
 Sessions expire after 30 minutes of inactivity or 12 hours total. The sixth
 active login revokes the oldest active session. The single service process

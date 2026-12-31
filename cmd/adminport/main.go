@@ -20,7 +20,8 @@ func main() {
 	var cancelRestore func() bool
 	// A terminal read may remain blocked after Ctrl+C. Restore echo before
 	// exiting even if the interrupt arrived during a hidden password prompt.
-	if len(os.Args) == 2 && os.Args[1] == "init" {
+	if (len(os.Args) == 2 && os.Args[1] == "init") ||
+		(len(os.Args) == 3 && os.Args[1] == "admin" && os.Args[2] == "reset-password") {
 		fd := int(os.Stdin.Fd())
 		if state, err := term.GetState(fd); err == nil {
 			cancelRestore = context.AfterFunc(ctx, func() {
@@ -38,6 +39,17 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer) int {
+	if len(args) == 2 && args[0] == "admin" {
+		switch args[1] {
+		case "reset-password", "reset-mfa", "revoke-sessions":
+			if err := operatorRecovery(ctx, args[1], os.Stdin, errOut); err != nil {
+				fmt.Fprintln(errOut, err)
+				return 1
+			}
+			fmt.Fprintln(out, "operator command completed and all sessions revoked")
+			return 0
+		}
+	}
 	if len(args) == 1 && args[0] == "serve" {
 		if err := server.Serve(ctx, os.Getenv("ADMINPORT_LISTEN")); err != nil {
 			fmt.Fprintln(errOut, err)
@@ -54,7 +66,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		return 0
 	}
 	if len(args) != 1 || args[0] != "migrate" {
-		fmt.Fprintln(errOut, "usage: adminport migrate | init | serve")
+		fmt.Fprintln(errOut, "usage: adminport migrate | init | serve | admin {reset-password|reset-mfa|revoke-sessions}")
 		return 2
 	}
 

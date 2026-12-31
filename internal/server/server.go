@@ -38,6 +38,9 @@ func Serve(ctx context.Context, address string) error {
 		}
 		defer db.Close()
 		access = &accessControl{origin, auth.NewSessions(db)}
+		if err := access.sessions.ConfigureMFA(os.Getenv("ADMINPORT_MFA_KEY_FILE")); err != nil {
+			return errors.New("cannot load private MFA key file")
+		}
 	}
 	listener, err := net.Listen("tcp", addr.String())
 	if err != nil {

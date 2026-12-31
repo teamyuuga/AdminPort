@@ -23,7 +23,8 @@ def check_init(app, cwd, env, url, psql, port, db_password):
         )
         return result.stdout.strip()
 
-    def attempt(email, expected, confirm=None, barrier=None, connection=url, interrupt=False):
+    def attempt(email, expected, confirm=None, barrier=None, connection=url, interrupt=False,
+                reset=False):
         master, slave = pty.openpty()
         transcript = bytearray()
         deadline = time.monotonic() + 30
@@ -48,22 +49,26 @@ def check_init(app, cwd, env, url, psql, port, db_password):
                 os.write(master, value + b"\n")
 
         try:
+            command = [app, "admin", "reset-password"] if reset else [app, "init"]
+            key = "ADMINPORT_OPERATOR_DATABASE_URL" if reset else "ADMINPORT_DATABASE_URL"
             proc = subprocess.Popen(
-                [app, "init"], cwd=cwd, stdin=slave, stdout=slave, stderr=slave,
-                env={**env, "ADMINPORT_DATABASE_URL": connection},
+                command, cwd=cwd, stdin=slave, stdout=slave, stderr=slave,
+                env={**env, key: connection},
             )
             try:
-                send(b"Administrator email: ", email)
+                if not reset:
+                    send(b"Administrator email: ", email)
                 if interrupt:
                     send(b"Password: ", None, hidden=True)
                     proc.send_signal(signal.SIGINT)
                     if proc.wait(timeout=5) != 130 or not termios.tcgetattr(slave)[3] & termios.ECHO:
                         raise RuntimeError("interrupt did not restore terminal echo")
                     return
-                send(b"Password: ", password, hidden=True)
+                chosen = password + b"-changed" if reset else password
+                send(b"Password: ", chosen, hidden=True)
                 if barrier:
                     barrier.wait(timeout=10)
-                send(b"Confirm password: ", confirm or password, hidden=True)
+                send(b"Confirm password: ", confirm or chosen, hidden=True)
                 while proc.poll() is None:
                     receive()
                 while select.select([master], [], [], 0)[0]:
@@ -112,4 +117,6 @@ def check_init(app, cwd, env, url, psql, port, db_password):
         raise RuntimeError("expected a single hashed account and one clean audit record")
     print("Terminal, redaction, atomicity and concurrent initialization passed.")
     from sessions import check_sessions
-    check_sessions(app, cwd, {**env, "ADMINPORT_DATABASE_URL": url}, sql, password)
+    def reset_password():
+        attempt(email, {b"all sessions revoked": 0}, reset=True)
+    check_sessions(app, cwd, {**env, "ADMINPORT_DATABASE_URL": url}, sql, password, reset_password)
