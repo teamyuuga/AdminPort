@@ -4,6 +4,7 @@ import os
 import pty
 import secrets
 import select
+import signal
 import subprocess
 import termios
 import threading
@@ -22,7 +23,7 @@ def check_init(app, cwd, env, url, psql, port, db_password):
         )
         return result.stdout.strip()
 
-    def attempt(email, expected, confirm=None, barrier=None, connection=url):
+    def attempt(email, expected, confirm=None, barrier=None, connection=url, interrupt=False):
         master, slave = pty.openpty()
         transcript = bytearray()
         deadline = time.monotonic() + 30
@@ -43,7 +44,8 @@ def check_init(app, cwd, env, url, psql, port, db_password):
                     if time.monotonic() >= deadline:
                         raise RuntimeError("password prompt left terminal echo enabled")
                     time.sleep(0.01)
-            os.write(master, value + b"\n")
+            if value is not None:
+                os.write(master, value + b"\n")
 
         try:
             proc = subprocess.Popen(
@@ -52,6 +54,12 @@ def check_init(app, cwd, env, url, psql, port, db_password):
             )
             try:
                 send(b"Administrator email: ", email)
+                if interrupt:
+                    send(b"Password: ", None, hidden=True)
+                    proc.send_signal(signal.SIGINT)
+                    if proc.wait(timeout=5) != 130 or not termios.tcgetattr(slave)[3] & termios.ECHO:
+                        raise RuntimeError("interrupt did not restore terminal echo")
+                    return
                 send(b"Password: ", password, hidden=True)
                 if barrier:
                     barrier.wait(timeout=10)
@@ -80,6 +88,7 @@ def check_init(app, cwd, env, url, psql, port, db_password):
     if blocked.returncode != 1 or b"interactive terminal" not in blocked.stderr:
         raise RuntimeError("non-interactive setup was not rejected")
     email = b"operator@example.invalid"
+    attempt(email, {}, interrupt=True)
     attempt(email, {b"passwords do not match": 1}, confirm=password + b"x")
     attempt(email, {b"database connection failed": 1},
             connection=url.replace(db_password, db_password + "bad"))

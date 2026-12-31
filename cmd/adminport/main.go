@@ -10,11 +10,27 @@ import (
 
 	"github.com/teamyuuga/AdminPort/internal/database"
 	"github.com/teamyuuga/AdminPort/migrations"
+	"golang.org/x/term"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	var cancelRestore func() bool
+	// A terminal read may remain blocked after Ctrl+C. Restore echo before
+	// exiting even if the interrupt arrived during a hidden password prompt.
+	if len(os.Args) == 2 && os.Args[1] == "init" {
+		fd := int(os.Stdin.Fd())
+		if state, err := term.GetState(fd); err == nil {
+			cancelRestore = context.AfterFunc(ctx, func() {
+				_ = term.Restore(fd, state)
+				os.Exit(130)
+			})
+		}
+	}
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	if cancelRestore != nil {
+		cancelRestore()
+	}
 	stop()
 	os.Exit(code)
 }
