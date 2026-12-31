@@ -111,3 +111,5 @@ def check_init(app, cwd, env, url, psql, port, db_password):
               FROM audit_logs;""").splitlines() != ["1|t", "1|t"]:
         raise RuntimeError("expected a single hashed account and one clean audit record")
     print("Terminal, redaction, atomicity and concurrent initialization passed.")
+    from sessions import check_sessions
+    check_sessions(app, cwd, {**env, "ADMINPORT_DATABASE_URL": url}, sql, password)
