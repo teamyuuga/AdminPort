@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -18,27 +19,40 @@ import (
 // Migrate returns only operator-safe errors. Driver errors can contain the
 // original connection string, and migration errors can include SQL values.
 func Migrate(ctx context.Context, dsn string, files fs.FS) (int, error) {
+	db, err := Open(ctx, dsn)
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	return apply(ctx, db, files)
+}
+
+// Open verifies connectivity before handing a bounded pool to the caller.
+func Open(ctx context.Context, dsn string) (*sql.DB, error) {
 	if strings.TrimSpace(dsn) == "" {
-		return 0, errors.New("ADMINPORT_DATABASE_URL is required")
+		return nil, errors.New("ADMINPORT_DATABASE_URL is required")
 	}
 	u, err := url.Parse(dsn)
 	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") ||
 		strings.Trim(u.Path, "/") == "" || u.Fragment != "" {
-		return 0, errors.New("invalid ADMINPORT_DATABASE_URL: specify a PostgreSQL URL and database")
+		return nil, errors.New("invalid ADMINPORT_DATABASE_URL: specify a PostgreSQL URL and database")
 	}
 	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
-		return 0, errors.New("invalid ADMINPORT_DATABASE_URL")
+		return nil, errors.New("invalid ADMINPORT_DATABASE_URL")
 	}
 	cfg.ConnectTimeout = 5 * time.Second
 	db := stdlib.OpenDB(*cfg)
-	defer db.Close()
 	db.SetMaxOpenConns(2)
 	db.SetMaxIdleConns(1)
 	if err := db.PingContext(ctx); err != nil {
-		return 0, errors.New("database connection failed: check connectivity and credentials")
+		db.Close()
+		return nil, errors.New("database connection failed: check connectivity and credentials")
 	}
+	return db, nil
+}
 
+func apply(ctx context.Context, db *sql.DB, files fs.FS) (int, error) {
 	// A session lock serializes concurrent deploys before version discovery.
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {

@@ -35,8 +35,11 @@ docs, test, refactor, chore or ci. The scope is optional. Examples:
    analytics exports, personal data or local configuration.
 2. Run tests for affected behavior. For SQL, follow the
    [disposable database guide](tests/database/README.md). The PostgreSQL 16
-   foundation check covers migration 00001 only. Add checks for new migrations
-   and the Go runner as those features land.
+   foundation check covers migration 00001 only. Run the compiled CLI suite
+   with `python tests/database/check.py --runner` as well. When schema or
+   query changes affect generated code, run `sqlc generate` with sqlc 1.32.0
+   from the root. Commit the query and generated files together. CI verifies
+   that regeneration and `go mod tidy` produce no changes.
 3. Document changed behavior and any upgrade or recovery steps. Record durable
    design changes under [docs/decisions](docs/decisions).
 4. Open a PR against main. State what you tested and link the issue. Use

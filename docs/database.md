@@ -155,15 +155,34 @@ intended database. Earlier migrations may already have committed. Correct the
 cause and retry with the approved binary. Never edit migration history to
 skip an error. Validate a restorable backup before an upgrade.
 
-## Next ticket
+## Administrator setup
+
+Run `adminport init` from an interactive terminal after the migrations. Use a
+trusted operator account with `ADMINPORT_DATABASE_URL` set privately. The
+database role needs permission to insert the administrator and audit row
+and read the administrator ID. Keep setup privileges separate from ordinary
+web requests. Avoid terminals that record input.
+
+Enter a single email address, then a password of 15 to 128 Unicode characters
+twice. Input is hidden for both password prompts. Spaces count. Do not paste
+an entire multi-line response. There are no secret arguments, default password
+or non-interactive password option.
+
+Each password is hashed with Argon2id using a fresh 16-byte random salt, 32 MiB
+of memory, three passes and one lane. The stored string includes the parameters
+and salt for verification. See the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+Measure memory and latency on the target host before enabling login traffic.
+
+The singleton key and a single SQL statement create the account and record
+`admin.init` atomically. A conflict leaves the original credentials in place.
+If a connection drops, have the operator confirm the administrator row and audit
+event before retrying. Retrying cannot overwrite an existing administrator.
+There is no public setup path. Operator recovery is tracked in issue #5.
+
+## Verification
 
 The foundation SQL passed [isolated checks](../tests/database/README.md)
 on PostgreSQL 18 and 19 locally and [PostgreSQL 16 on GitHub Actions](https://github.com/teamyuuga/AdminPort/actions/runs/52957316249)
-using psql. The [compiled runner job](https://github.com/teamyuuga/AdminPort/actions/runs/53022786925)
-also passed the isolated PostgreSQL 16 integration step, including repeat
-execution and rollback. The initial run identified missing dependency files.
-No live database was migrated.
-
-[Issue #2](https://github.com/teamyuuga/AdminPort/issues/2) adds the CLI
-setup flow. Use the administrator primary key to arbitrate simultaneous
-attempts. Do not rely on a separate check for an empty table.
+using psql. The [compiled runner job](https://github.com/teamyuuga/AdminPort/actions/runs/53023110626)
+passed the isolated PostgreSQL 16 integration test, including repeat execution
+and rollback. No live database was migrated.

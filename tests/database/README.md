@@ -44,3 +44,11 @@ credential redaction, the foundation constraints and repeat runs.
 
 Neither suite accepts a database URL. Do not run failure fixtures or Down
 migrations against an existing installation.
+
+On POSIX, `--runner` also needs `createdb` and Python's standard pseudo-terminal
+support. It provisions a second database inside the disposable cluster for
+`adminport init`. Two independent processes reach confirmation together.
+The test checks hidden entry, password mismatch, rejection of piped input,
+redacted authentication failure, rollback on a failed audit insert, a single
+successful account, a matching audit event and rejection of a repeat attempt.
+The Windows harness skips only this POSIX terminal suite. Linux CI runs it.

@@ -137,6 +137,12 @@ def test_command(work, port):
     history(attempted=True)
     invoke(app, dsn, 0, "migrations applied: 0")
     history(attempted=True)
+    if os.name == "posix":
+        from initialization import check_init
+        run("createdb", "-w", "-h", "127.0.0.1", "-p", port, "-U", "ap_test", "init_test")
+        init_url = dsn.replace("/postgres?", "/init_test?")
+        invoke(app, init_url, 0, f"migrations applied: {len(versions)}")
+        check_init(app, empty, build_env, init_url, executable("psql"), port, pwd)
 
 
 with tempfile.TemporaryDirectory(prefix="adminport-check-") as tmp:

@@ -12,11 +12,13 @@ The [PostgreSQL schema](migrations/00001_foundation.sql) and
 [isolated SQL checks](tests/database/README.md) are in place. The
 [migration command](docs/database.md#migration-command) passed standalone
 installation, repeat and failed-migration checks on PostgreSQL 16.
-There is no HTTP service or production deployment yet.
+The [administrator setup command](docs/database.md#administrator-setup)
+accepts one account from an interactive terminal. There is no HTTP service
+or production deployment yet.
 
-**Next step — [#2 · Provision the single administrator](https://github.com/teamyuuga/AdminPort/issues/2).**
-Add `adminport init` with hidden password confirmation and salted Argon2id
-hashing. Verify that concurrent attempts can create only one administrator.
+**Next step — [#3 · Serve the public page and protect private routes](https://github.com/teamyuuga/AdminPort/issues/3).**
+Serve the embedded landing and login pages, expose minimal health information
+and deny unauthenticated dashboard and administrative API requests.
 
 | Question | Where to look |
 | --- | --- |

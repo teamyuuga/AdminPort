@@ -1,6 +1,7 @@
 # 001 · Single-administrator authentication and security
 
-**Accepted design. Implementation pending.**
+**Accepted design.** CLI setup is implemented. Web authentication, session
+management, MFA and recovery are pending.
 
 Each installation serves a public product page and private analytics for one
 administrator across multiple sites. The operator already has server access.
