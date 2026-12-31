@@ -106,7 +106,10 @@ strong { font-size: 2.7rem; line-height: 1.1; letter-spacing: -.06em; color: var
 footer { border-top: 1px solid var(--line); color: var(--muted); padding: 1.1rem 0; }
 .login { grid-template-columns: minmax(0, 34rem); justify-content: center; padding-block: 4rem; }
 .login h1 { font-size: clamp(2.3rem, 6vw, 3.6rem); }
-form { margin-top: 2rem; display: grid; gap: 1.15rem; }
+form:not([hidden]) { margin-top: 2rem; display: grid; gap: 1.15rem; }
+#factor { margin-top: 2rem; border-top: 1px solid var(--line); }
+#factor code, #codes pre { overflow-wrap: anywhere; white-space: pre-wrap; font-size: 1rem; }
+#factor form, #factor label { min-width: 0; }
 input, button { color: inherit; font: inherit; }
 button { border: 0; cursor: pointer; }
 button:disabled { cursor: wait; opacity: .7; }

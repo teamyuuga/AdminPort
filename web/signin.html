@@ -39,6 +39,7 @@
       <form id="signin" method="post" action="/api/v1/auth/login">
         <label>Email<input type="email" name="email" autocomplete="username" required></label>
         <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <label id="challenge" hidden>Authenticator or recovery code<input name="code" autocomplete="one-time-code" maxlength="26" spellcheck="false"></label>
         <p role="alert"></p>
         <button class="action" disabled>Sign in <span aria-hidden="true">→</span></button>
         <noscript>Enable JavaScript to sign in.</noscript>

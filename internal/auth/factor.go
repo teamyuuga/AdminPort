@@ -64,6 +64,16 @@ type Enrollment struct {
 	Ticket string `json:"ticket"`
 }
 
+type FactorStatus struct {
+	Available bool `json:"available"`
+	Enabled   bool `json:"enabled"`
+}
+
+func (s *Sessions) FactorStatus(ctx context.Context) (FactorStatus, error) {
+	account, err := queries.New(s.db).LoginAccount(ctx)
+	return FactorStatus{Available: s.box != nil, Enabled: account.Mfa}, err
+}
+
 func (s *Sessions) BeginEnrollment(ctx context.Context, device string, password []byte) (Enrollment, error) {
 	if s.box == nil {
 		return Enrollment{}, ErrDisabled

@@ -3,13 +3,14 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
 import time
 
 
-def check_sessions(app, cwd, env, sql, password):
+def check_sessions(app, cwd, env, sql, password, reset_password):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -21,6 +22,10 @@ def check_sessions(app, cwd, env, sql, password):
     account = {"email": email, "password": password.decode()}
     name = "__Host-adminport"
     settings = {**env, "ADMINPORT_ORIGIN": origin, "ADMINPORT_LISTEN": f"127.0.0.1:{port}"}
+    key = cwd / "factor.key"
+    key.write_bytes(os.urandom(32))
+    key.chmod(0o600)
+    settings["ADMINPORT_MFA_KEY_FILE"] = str(key)
     proc = subprocess.Popen([app, "serve"], cwd=cwd, env=settings,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -122,6 +127,8 @@ def check_sessions(app, cwd, env, sql, password):
                            env={**env, "AP_TEST_EMAIL": email, "AP_TEST_PORT": str(port),
                                 "AP_TEST_PASSWORD": password.decode()})
             print("HTTPS browser sign-in and logout passed.")
+        from factors import check_factors
+        check_factors(app, cwd, env, request, sign_in, account, sql, reset_password)
     finally:
         proc.terminate()
         out, err = proc.communicate(timeout=15)

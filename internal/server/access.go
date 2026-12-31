@@ -148,6 +148,16 @@ func deny(w http.ResponseWriter, r *http.Request, page bool) {
 
 func (a *accessControl) admin(w http.ResponseWriter, r *http.Request, current, raw string) {
 	const base = "/api/v1/admin/sessions"
+	if r.Method == "GET" && r.URL.Path == "/api/v1/admin/mfa" {
+		status, err := a.sessions.FactorStatus(r.Context())
+		if err != nil {
+			failure(w, 503, "unavailable")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(status)
+		return
+	}
 	if r.Method == "POST" && (r.URL.Path == "/api/v1/admin/mfa/begin" || r.URL.Path == "/api/v1/admin/mfa/confirm") {
 		a.enroll(w, r, current, raw)
 		return
