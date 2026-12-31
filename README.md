@@ -7,11 +7,12 @@ for multiple sites managed by a single administrator.
 
 ## Start here
 
-**Current milestone — database foundation.** The initial [PostgreSQL schema](migrations/00001_foundation.sql)
+**Current milestone — [v0.1.0 · Foundation and authentication](https://github.com/teamyuuga/AdminPort/milestone/1).**
+The initial [PostgreSQL schema](migrations/00001_foundation.sql)
 and [isolated SQL checks](tests/database/README.md) are in place. No runnable
 Go service or production deployment exists yet.
 
-**Next step — implement the migration runner.** Initialize the Go module, embed
+**Next step — [#1 · Implement the migration runner](https://github.com/teamyuuga/AdminPort/issues/1).** Initialize the Go module, embed
 the migrations and add `adminport migrate` using Goose. Check a fresh install
 and a repeat run on disposable PostgreSQL 16. Follow [the database handoff](docs/database.md#next-ticket).
 
@@ -24,6 +25,8 @@ and a repeat run on disposable PostgreSQL 16. Follow [the database handoff](docs
 | How are visits counted and isolated? | [Database design](docs/database.md) and [Decision 003](docs/decisions/003-storage.md) |
 | How should a coding agent resume? | [Agent instructions](AGENTS.md) |
 | What work is outstanding? | [Open issues](https://github.com/teamyuuga/AdminPort/issues) |
+| What is planned for each release? | [Milestones](https://github.com/teamyuuga/AdminPort/milestones) |
+| How can I contribute? | [Contributor guide](CONTRIBUTING.md) and [private security reporting](SECURITY.md) |
 | What changed? | [Commit history](https://github.com/teamyuuga/AdminPort/commits/main/) |
 
 ### Keeping this useful

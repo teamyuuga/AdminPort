@@ -1,0 +1,23 @@
+name: Feature proposal
+description: Explain the problem and how we can verify a solution.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who needs this and why?
+      description: Include the current workaround if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Observable result and acceptance criteria
+      description: Give a concrete example with synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Trade-offs
+      description: Consider data collection, memory, API compatibility and simpler alternatives.

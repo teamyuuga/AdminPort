@@ -1,0 +1,27 @@
+name: Database checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    name: PostgreSQL 16 foundation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PG_BIN: /usr/lib/postgresql/16/bin
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check PostgreSQL version
+        run: '"$PG_BIN/postgres" --version | grep -E "PostgreSQL.* 16[.]"'
+      - name: Apply, exercise, reverse and reapply the foundation SQL
+        run: python3 tests/database/check.py
