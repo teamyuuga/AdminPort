@@ -49,18 +49,17 @@ jobs:
           tar -xzf "$RUNNER_TEMP/sqlc.tar.gz" -C "$RUNNER_TEMP" sqlc
           "$RUNNER_TEMP/sqlc" generate
           git add --intent-to-add internal/database/generated
-          git diff -- internal/database/generated
       - name: Resolve and verify dependencies
         run: |
           go mod tidy
           go mod verify
-          git diff -- go.mod go.sum
       - run: go vet ./...
       - run: go test -race ./...
-      - name: Test compiled command against an isolated cluster
+      - name: Test migrations and interactive setup against an isolated cluster
         run: python3 tests/database/check.py --runner
       - name: Require clean module metadata and formatting
         run: |
           git add --intent-to-add go.sum
           git diff --exit-code -- go.mod go.sum internal/database/generated
+          gofmt -d cmd internal migrations
           test -z "$(gofmt -l cmd internal migrations)"

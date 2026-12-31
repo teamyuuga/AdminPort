@@ -1,0 +1,6 @@
+/adminport
+/adminport.exe
+__pycache__/
+.env
+.env.*
+!.env.example

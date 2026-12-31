@@ -1,0 +1,104 @@
+"""Exercise the real CLI only from check.py's isolated POSIX cluster."""
+from concurrent.futures import ThreadPoolExecutor
+import os
+import pty
+import secrets
+import select
+import subprocess
+import termios
+import threading
+import time
+
+
+def check_init(app, cwd, env, url, psql, port, db_password):
+    password = secrets.token_hex(16).encode()
+
+    def sql(statement):
+        result = subprocess.run(
+            [psql, "-X", "-w", "-At", "-v", "ON_ERROR_STOP=1",
+             "-h", "127.0.0.1", "-p", port, "-U", "ap_test", "-d", "init_test"],
+            input=statement, text=True, capture_output=True, check=True,
+            env={**env, "PGPASSWORD": db_password},
+        )
+        return result.stdout.strip()
+
+    def attempt(email, expected, confirm=None, barrier=None, connection=url):
+        master, slave = pty.openpty()
+        transcript = bytearray()
+        deadline = time.monotonic() + 30
+
+        def receive():
+            if time.monotonic() >= deadline:
+                raise TimeoutError("initialization did not finish")
+            if select.select([master], [], [], 0.05)[0]:
+                transcript.extend(os.read(master, 4096))
+
+        def send(prompt, value, hidden=False):
+            while not transcript.endswith(prompt):
+                if proc.poll() is not None:
+                    raise RuntimeError("unexpected exit before terminal prompt")
+                receive()
+            if hidden:
+                while termios.tcgetattr(slave)[3] & termios.ECHO:
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("password prompt left terminal echo enabled")
+                    time.sleep(0.01)
+            os.write(master, value + b"\n")
+
+        try:
+            proc = subprocess.Popen(
+                [app, "init"], cwd=cwd, stdin=slave, stdout=slave, stderr=slave,
+                env={**env, "ADMINPORT_DATABASE_URL": connection},
+            )
+            try:
+                send(b"Administrator email: ", email)
+                send(b"Password: ", password, hidden=True)
+                if barrier:
+                    barrier.wait(timeout=10)
+                send(b"Confirm password: ", confirm or password, hidden=True)
+                while proc.poll() is None:
+                    receive()
+                while select.select([master], [], [], 0)[0]:
+                    receive()
+                if any(x in transcript for x in (password, db_password.encode(), b"postgres://",
+                                                 b"$argon2id$", b"ap_test")):
+                    raise RuntimeError("sensitive information appeared on the terminal")
+                for message, code in expected.items():
+                    if proc.returncode == code and message in transcript:
+                        return code
+                raise RuntimeError("unexpected initialization result")
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait()
+        finally:
+            os.close(master)
+            os.close(slave)
+
+    blocked = subprocess.run([app, "init"], cwd=cwd, input=password, capture_output=True,
+                             env={**env, "ADMINPORT_DATABASE_URL": url}, timeout=10)
+    if blocked.returncode != 1 or b"interactive terminal" not in blocked.stderr:
+        raise RuntimeError("non-interactive setup was not rejected")
+    email = b"operator@example.invalid"
+    attempt(email, {b"passwords do not match": 1}, confirm=password + b"x")
+    attempt(email, {b"database connection failed": 1},
+            connection=url.replace(db_password, db_password + "bad"))
+    sql("ALTER TABLE audit_logs ADD CONSTRAINT reject_init CHECK (action <> 'admin.init');")
+    attempt(email, {b"administrator setup failed": 1})
+    if sql("SELECT count(*) FROM administrators;") != "0":
+        raise RuntimeError("failed audit insert left an administrator")
+    sql("ALTER TABLE audit_logs DROP CONSTRAINT reject_init;")
+    race = threading.Barrier(2)
+    results = {b"administrator created": 0, b"an administrator already exists": 1}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(attempt, address, results, barrier=race)
+                   for address in (email, b"second@example.invalid")]
+        if sorted(job.result() for job in futures) != [0, 1]:
+            raise RuntimeError("concurrent initialization did not produce one winner")
+    attempt(email, {b"an administrator already exists": 1})
+    if sql("""SELECT count(*), bool_and(password_hash LIKE '$argon2id$v=19$%')
+              FROM administrators;
+              SELECT count(*), bool_and(action='admin.init' AND succeeded AND target_id IS NULL)
+              FROM audit_logs;""").splitlines() != ["1|t", "1|t"]:
+        raise RuntimeError("expected a single hashed account and one clean audit record")
+    print("Terminal, redaction, atomicity and concurrent initialization passed.")
