@@ -117,17 +117,48 @@ anonymous aggregates after raw retention, suppressing small identifiable groups.
   pruning. Store sums and sample counts for averages. Never derive monthly
   unique visitors by adding daily uniques.
 
+## Migration command
+
+`adminport migrate` applies pending migrations in ascending order. The binary
+embeds the SQL at build time. Run it from any directory. It takes no positional
+arguments after `migrate` and exposes no rollback command.
+
+Build on a development machine with Go 1.26 or newer. Run the
+[disposable tests](../tests/database/README.md) first. On Windows add
+`.exe` to the output name.
+
+```sh
+go build -mod=readonly -o ./adminport ./cmd/adminport
+./adminport migrate
+```
+
+Before running the second command, supply `ADMINPORT_DATABASE_URL` in the
+process environment from a protected source. Use a dedicated database and
+schema owner. For example, the shape of a remote connection is
+`postgresql://schema_owner@db.example.invalid/adminport?sslmode=verify-full`.
+Configure authentication separately or inject a properly URL-encoded value
+through the environment. Keep the migration role out of the runtime service.
+Do not place the URL in command arguments, logs, repository files or shell history.
+
+The runner limits its pool to two connections, sets a five-second connection
+timeout and gives the command two minutes. A PostgreSQL session advisory lock
+coordinates migration runners. Use a direct connection that preserves the
+database session. Each transactional migration advances the Goose version only
+on commit. A repeat run with no pending changes prints `migrations applied: 0`.
+
+Exit status 2 means incorrect command syntax. Status 1 indicates configuration,
+connection or migration failure. The command suppresses raw driver and SQL
+errors because they can contain sensitive values. Check the target, role and
+schema privileges privately. After an interruption inspect
+`SELECT version_id, is_applied FROM goose_db_version ORDER BY id;` on the
+intended database. Earlier migrations may already have committed. Correct the
+cause and retry with the approved binary. Never edit migration history to
+skip an error. Validate a restorable backup before an upgrade.
+
 ## Next ticket
 
-**Implement the Go migration command.** The SQL passed the [isolated checks](../tests/database/README.md)
-on PostgreSQL 19 locally and [PostgreSQL 16 on GitHub Actions](https://github.com/teamyuuga/AdminPort/actions/runs/52957316249)
-using psql. [Issue #1](https://github.com/teamyuuga/AdminPort/issues/1) covers the
-Goose runner, which remains unverified. No live database was migrated.
-
-- Initialize the Go module and embed the migration files in the binary.
-- Add `adminport migrate` using Goose and pgx. Fail cleanly on missing settings
-  or an unreachable database without printing credentials.
-- On disposable PostgreSQL 16, verify the first run creates the schema, a
-  second run applies nothing and a failed migration does not advance the version.
-- Keep rollback checks isolated. Document the command and update the README
-  with the last verified outcome and next task.
+The foundation SQL passed [isolated checks](../tests/database/README.md)
+on PostgreSQL 18 and 19 locally and [PostgreSQL 16 on GitHub Actions](https://github.com/teamyuuga/AdminPort/actions/runs/52957316249)
+using psql. [Issue #1](https://github.com/teamyuuga/AdminPort/issues/1) remains
+open until the Go module metadata is verified and the separate compiled runner
+suite passes on PostgreSQL 16. No live database was migrated.

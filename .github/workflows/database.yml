@@ -25,3 +25,33 @@ jobs:
         run: '"$PG_BIN/postgres" --version | grep -E "PostgreSQL.* 16[.]"'
       - name: Apply, exercise, reverse and reapply the foundation SQL
         run: python3 tests/database/check.py
+
+  runner:
+    name: Embedded migration runner on PostgreSQL 16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PG_BIN: /usr/lib/postgresql/16/bin
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+      - name: Check PostgreSQL version
+        run: '"$PG_BIN/postgres" --version | grep -E "PostgreSQL.* 16[.]"'
+      - name: Resolve and verify dependencies
+        run: |
+          go mod tidy
+          go mod verify
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: Test compiled command against an isolated cluster
+        run: python3 tests/database/check.py --runner
+      - name: Require clean module metadata and formatting
+        run: |
+          git add --intent-to-add go.sum
+          git diff --exit-code -- go.mod go.sum
+          test -z "$(gofmt -l cmd internal migrations)"

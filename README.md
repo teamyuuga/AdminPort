@@ -2,19 +2,21 @@
 
 Lightweight, self-hosted analytics for developer portfolios.
 
-AdminPort is in the design phase. The first release will focus on analytics
+AdminPort is in early development. The first release will focus on analytics
 for multiple sites managed by a single administrator.
 
 ## Start here
 
 **Current milestone — [v0.1.0 · Foundation and authentication](https://github.com/teamyuuga/AdminPort/milestone/1).**
-The initial [PostgreSQL schema](migrations/00001_foundation.sql)
-and [isolated SQL checks](tests/database/README.md) are in place. No runnable
-Go service or production deployment exists yet.
+The [PostgreSQL schema](migrations/00001_foundation.sql) and
+[isolated SQL checks](tests/database/README.md) are in place. The
+[migration command](docs/database.md#migration-command) is under development.
+There is no HTTP service or production deployment yet.
 
-**Next step — [#1 · Implement the migration runner](https://github.com/teamyuuga/AdminPort/issues/1).** Initialize the Go module, embed
-the migrations and add `adminport migrate` using Goose. Check a fresh install
-and a repeat run on disposable PostgreSQL 16. Follow [the database handoff](docs/database.md#next-ticket).
+**Next step — [#1 · Verify the migration runner](https://github.com/teamyuuga/AdminPort/issues/1).**
+Resolve and verify the Go dependencies. Run the compiled command against
+disposable PostgreSQL 16, including a failed migration and repeat execution.
+See the [database handoff](docs/database.md#next-ticket) before starting #2.
 
 | Question | Where to look |
 | --- | --- |
