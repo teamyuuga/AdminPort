@@ -10,5 +10,37 @@ It ignores existing PostgreSQL environment settings except PG_BIN. No running
 database or production credentials are needed.
 
 This exercises the SQL bodies in migration 00001 with psql, including rollback
-and reapplication. It does not run Goose itself or verify runtime API policies.
-Add a separate Goose integration test when the Go runner is implemented.
+and reapplication. On Windows the harness starts postgres directly under the
+current account. It uses pg_ctl for shutdown on every platform.
+
+## Compiled runner
+
+Use Go 1.26+ on a development machine. When dependencies change, run
+`go mod tidy` and review go.mod and go.sum together. On a clean checkout,
+`go mod tidy -diff` should produce no output.
+
+```sh
+go mod tidy -diff
+go mod verify
+go vet ./...
+go test -race ./...
+python tests/database/check.py --runner
+```
+
+The race detector requires a supported platform and C toolchain. The Linux
+CI job runs it. Run `go test ./...` for the plain unit suite. Use PostgreSQL
+16 for issue #1. On Ubuntu set `PG_BIN=/usr/lib/postgresql/16/bin` in the
+environment when multiple versions are installed.
+
+The runner suite creates a separate disposable cluster. It builds two
+executables in a temporary directory and removes their source copy before
+running them from an empty directory. The second build contains one extra
+transactional migration that creates a table, advances a test sequence and
+divides by zero. Sequence increments survive rollback, so the test can
+distinguish a failure inside the migration from a failure to connect.
+It requires the table to disappear and the recorded version history to stay
+unchanged. Other checks cover missing settings, authentication failure,
+credential redaction, the foundation constraints and repeat runs.
+
+Neither suite accepts a database URL. Do not run failure fixtures or Down
+migrations against an existing installation.
