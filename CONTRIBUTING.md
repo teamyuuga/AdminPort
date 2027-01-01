@@ -35,7 +35,8 @@ docs, test, refactor, chore or ci. The scope is optional. Examples:
    analytics exports, personal data or local configuration.
 2. Run tests for affected behavior. For SQL, follow the
    [disposable database guide](tests/database/README.md). The PostgreSQL 16
-   foundation check covers migration 00001 only. Run the compiled CLI suite
+   foundation check exercises 00001 and cycles later migrations up, down and
+   up again. [Build the dashboard](docs/server.md) and run the compiled CLI suite
    with `python tests/database/check.py --runner` as well. When schema or
    query changes affect generated code, run `sqlc generate` with sqlc 1.32.0
    from the root. Commit the query and generated files together. CI verifies
@@ -45,7 +46,7 @@ docs, test, refactor, chore or ci. The scope is optional. Examples:
 4. Open a PR against main. State what you tested and link the issue. Use
    `Refs #1` for partial work and `Closes #1` only when complete.
 5. Resolve review threads and keep the PR up to date with main. Wait for the
-   required PostgreSQL 16 foundation check. Maintainers review
+   required PostgreSQL 16 foundation and embedded migration runner checks. Maintainers review
    external changes. When working alone, review the Files changed tab and
    check the acceptance criteria before merging. Main requires a squash merge
    through a PR. Force pushes and deletion of main are blocked. No second
