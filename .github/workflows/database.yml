@@ -87,18 +87,31 @@ jobs:
           kill -TERM "$pid"
           wait "$pid"
           trap - EXIT
-      - name: Build Linux release candidate on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Build Linux candidate and verify the native installer on this disposable VM
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/adminport-linux-amd64" ./cmd/adminport
+          cp deploy/{install.sh,adminport.service,runtime.sql} "$RUNNER_TEMP/"
           cd "$RUNNER_TEMP"
-          sha256sum adminport-linux-amd64 > SHA256SUMS
+          sha256sum adminport-linux-amd64 install.sh adminport.service runtime.sql > SHA256SUMS
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test ! -e /var/run/postgresql/.s.PGSQL.5432
+          cluster=$(sudo -u postgres mktemp -d)
+          sudo -u postgres "$PG_BIN/initdb" -D "$cluster" --auth-local=peer --auth-host=reject
+          sudo -u postgres "$PG_BIN/pg_ctl" -D "$cluster" -o "-c listen_addresses='' -k /var/run/postgresql -p 5432" -l "$cluster/log" -w start
+          trap 'sudo systemctl stop adminport.service || true; sudo -u postgres "$PG_BIN/pg_ctl" -D "$cluster" -m fast -w stop' EXIT
+          python3 "$GITHUB_WORKSPACE/tests/database/native.py"
+          sudo systemctl restart adminport.service
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8040/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8040/dashboard)" = 303
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: adminport-linux-amd64
           path: |
             ${{ runner.temp }}/adminport-linux-amd64
+            ${{ runner.temp }}/install.sh
+            ${{ runner.temp }}/adminport.service
+            ${{ runner.temp }}/runtime.sql
             ${{ runner.temp }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
