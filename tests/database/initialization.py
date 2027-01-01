@@ -119,4 +119,16 @@ def check_init(app, cwd, env, url, psql, port, db_password):
     from sessions import check_sessions
     def reset_password():
         attempt(email, {b"all sessions revoked": 0}, reset=True)
-    check_sessions(app, cwd, {**env, "ADMINPORT_DATABASE_URL": url}, sql, password, reset_password)
+    runtime_password = secrets.token_hex(24)
+    sql(f"""
+        CREATE ROLE ap_runtime LOGIN PASSWORD '{runtime_password}';
+        GRANT SELECT, UPDATE(totp_ciphertext,totp_last_step) ON administrators TO ap_runtime;
+        GRANT SELECT, INSERT, UPDATE ON admin_sessions TO ap_runtime;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON recovery_codes, sites, site_origins TO ap_runtime;
+        GRANT INSERT ON audit_logs TO ap_runtime;
+    """)
+    runtime = url.replace(f"ap_test:{db_password}@", f"ap_runtime:{runtime_password}@")
+    if runtime == url:
+        raise RuntimeError("runtime role not configured")
+    check_sessions(app, cwd, {**env, "ADMINPORT_DATABASE_URL": runtime},
+                   sql, password, reset_password, url)

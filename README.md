@@ -16,12 +16,13 @@ The [administrator setup command](docs/database.md#administrator-setup)
 accepts one account from an interactive terminal. The [native server](docs/server.md)
 serves embedded pages with System, Dark and Light themes. Configured
 installations support password sign-in, [optional TOTP and recovery](docs/recovery.md)
-and device revocation. No production
-deployment has been initialized.
+and device revocation. The [React site manager](docs/server.md#sites)
+stores origins and privacy settings. Tracking starts disabled. The collector
+and production deployment are still pending.
 
-**Next step — [#6 · Manage sites, allowed origins and privacy settings](https://github.com/teamyuuga/AdminPort/issues/6).**
-Create sites with tracking disabled. Validate exact origins, enforce independent
-settings and verify isolation using two synthetic sites.
+**Next step — [#7 · Verify the first installation and audit trail](https://github.com/teamyuuga/AdminPort/issues/7).**
+Test a clean native installation through restart, review audit redaction and
+publish reproducible setup steps and memory measurements before v0.1.0.
 
 | Question | Where to look |
 | --- | --- |

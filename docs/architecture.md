@@ -16,6 +16,14 @@ PostgreSQL is the only required external service.
 
 ## Client
 
+The first React screen manages sites. Go handles navigation between this screen
+and the existing sign-in and device pages. The site manager uses TypeScript,
+Vite, Tailwind, TanStack Query and Table, Zod, Lucide and a local button
+component. A native dialog keeps the strict style policy intact. Charts and
+client routing are deferred until there are reports to navigate.
+
+### Target stack
+
 Build the dashboard with React, TypeScript, Vite, Tailwind CSS and shadcn/ui.
 Use React Router, TanStack Query, TanStack Table, Zod, Apache ECharts and Lucide.
 Bundle the framework-independent TypeScript tracker separately with esbuild.
@@ -38,7 +46,8 @@ Avoid additional infrastructure until measurements justify it.
 | --- | --- |
 | `cmd/adminport/` | Executable entry point and administrative commands |
 | `internal/` | Analytics, authentication, configuration, database, server and event ingestion |
-| `web/` | Public landing page and authenticated dashboard |
+| `dashboard/` | React application source and three-file build check |
+| `web/` | Public pages, account pages and embedded dashboard output |
 | `tracker/` | Browser library distributed to tracked sites |
 | `migrations/` | PostgreSQL schema changes |
 | `docs/` | Design decisions and usage documentation |

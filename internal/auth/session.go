@@ -176,11 +176,15 @@ func (s *Sessions) Login(ctx context.Context, email string, password []byte, old
 }
 
 func (s *Sessions) Check(ctx context.Context, token string) (string, error) {
+	return touch(ctx, queries.New(s.db), token)
+}
+
+func touch(ctx context.Context, q *queries.Queries, token string) (string, error) {
 	digest := digestToken(token)
 	if digest == nil {
 		return "", ErrSession
 	}
-	device, err := queries.New(s.db).TouchSession(ctx, digest)
+	device, err := q.TouchSession(ctx, digest)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrSession
 	}
@@ -217,8 +221,8 @@ func (s *Sessions) Revoke(ctx context.Context, token, target string, all bool) e
 	if _, err := q.LockAccount(ctx); err != nil {
 		return err
 	}
-	if _, err := q.TouchSession(ctx, digestToken(token)); err != nil {
-		return ErrSession
+	if _, err := touch(ctx, q, token); err != nil {
+		return err
 	}
 	action := "session.revoked"
 	if all {

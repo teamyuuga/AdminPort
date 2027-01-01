@@ -133,8 +133,11 @@ func (s *Sessions) ConfirmEnrollment(ctx context.Context, device, token, ticket,
 	if err != nil {
 		return nil, err
 	}
-	current, err := q.TouchSession(ctx, digestToken(token))
-	if err != nil || current != device || account.Mfa {
+	current, err := touch(ctx, q, token)
+	if err != nil {
+		return nil, err
+	}
+	if current != device || account.Mfa {
 		return nil, ErrSession
 	}
 	sealed := s.box.Seal(nil, nil, secret, []byte("adminport:totp:1"))

@@ -10,7 +10,7 @@ import subprocess
 import time
 
 
-def check_sessions(app, cwd, env, sql, password, reset_password):
+def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -76,6 +76,12 @@ def check_sessions(app, cwd, env, sql, password, reset_password):
             raise RuntimeError("login allows account enumeration")
         time.sleep(0.6)
         old = sign_in()
+        sql("REVOKE UPDATE ON admin_sessions FROM ap_runtime;")
+        request(base, 503, old)
+        sql("GRANT UPDATE ON admin_sessions TO ap_runtime;")
+        request(base, 200, old)
+        from sites import check_sites
+        check_sites(request, old, sql)
         active = sign_in(old)
         if active == old:
             raise RuntimeError("session was not rotated")
@@ -128,7 +134,7 @@ def check_sessions(app, cwd, env, sql, password, reset_password):
                                 "AP_TEST_PASSWORD": password.decode()})
             print("HTTPS browser sign-in and logout passed.")
         from factors import check_factors
-        check_factors(app, cwd, env, request, sign_in, account, sql, reset_password)
+        check_factors(app, cwd, env, request, sign_in, account, sql, reset_password, operator_url)
     finally:
         proc.terminate()
         out, err = proc.communicate(timeout=15)
