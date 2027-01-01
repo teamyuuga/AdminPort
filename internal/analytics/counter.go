@@ -57,6 +57,11 @@ func (c *Collector) counter(w http.ResponseWriter, r *http.Request, site string,
 		_ = json.NewEncoder(w).Encode(data)
 		return
 	}
+	if !coverage || count < 5 {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	_ = json.NewEncoder(w).Encode(map[string]int{"recognized_browsers": count, "window_days": 30})
 }
 

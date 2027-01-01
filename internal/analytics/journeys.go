@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 )
@@ -14,6 +15,45 @@ type journey struct {
 	Kind    string    `json:"kind"`
 	Traffic string    `json:"traffic"`
 	Device  string    `json:"device"`
+}
+
+func (c *Collector) Reclassify(w http.ResponseWriter, r *http.Request) {
+	site, session := r.URL.Query().Get("site"), r.URL.Query().Get("session")
+	var input struct {
+		Traffic string `json:"traffic"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))
+	dec.DisallowUnknownFields()
+	if !uuid.MatchString(site) || !uuid.MatchString(session) || dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	switch input.Traffic {
+	case "external", "owner", "internal":
+	default:
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	// Historical matching is allowed only while a consented visitor link exists.
+	var changed int
+	err := c.db.QueryRowContext(r.Context(), `WITH linked AS (
+	    SELECT v.id FROM analytics_sessions a JOIN visitors v ON (a.site_id,a.visitor_id)=(v.site_id,v.id)
+	    WHERE a.site_id=$1 AND a.id=$2 AND v.expires_at>now() FOR SHARE OF v
+	  ), changed AS (
+	    UPDATE analytics_sessions SET traffic_class=$3
+	    WHERE site_id=$1 AND visitor_id IN (SELECT id FROM linked)
+	      AND traffic_class IN ('external','owner','internal') AND traffic_class<>$3
+	    RETURNING id
+	  ), audit AS (
+	    INSERT INTO audit_logs(action,succeeded,target_id)
+	    SELECT 'traffic.reclassify',true,$2 WHERE EXISTS(SELECT 1 FROM changed)
+	  ) SELECT count(*) FROM changed`, site, session, input.Traffic).Scan(&changed)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]int{"changed": changed})
 }
 
 type journeyEvent struct {

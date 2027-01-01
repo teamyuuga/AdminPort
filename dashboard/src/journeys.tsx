@@ -90,6 +90,19 @@ export function Journeys({ site, origin }: { site: string; origin: string }) {
       return client.invalidateQueries({ queryKey: ["traffic", site] });
     },
   });
+  const reclassify = useMutation({
+    mutationFn: async (traffic: string) =>
+      z
+        .object({ changed: z.number() })
+        .parse(
+          await api(journeyPath + "&session=" + selected, "PATCH", { traffic }),
+        ),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["journeys", site] });
+      void client.invalidateQueries({ queryKey: ["analytics", site] });
+      void client.invalidateQueries({ queryKey: ["journey", site] });
+    },
+  });
   const renderSession = (item: z.infer<typeof session>) => (
     <li key={item.id} className="py-2">
       <button
@@ -145,6 +158,33 @@ export function Journeys({ site, origin }: { site: string; origin: string }) {
             ))}
           </ol>
           {detail.data.more && <p>Showing the first 100 events.</p>}
+          {["external", "owner", "internal"].includes(filter) && (
+            <details className="mt-3">
+              <summary>Reclassify linked history</summary>
+              <p>
+                Applies only while the visitor's consented identity remains
+                linked.
+              </p>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {(["external", "owner", "internal"] as const).map((traffic) => (
+                  <Button
+                    key={traffic}
+                    variant="outline"
+                    disabled={reclassify.isPending}
+                    onClick={() => reclassify.mutate(traffic)}
+                  >
+                    {trafficTypes[traffic]}
+                  </Button>
+                ))}
+              </div>
+              {reclassify.data && (
+                <p role="status">{reclassify.data.changed} sessions updated.</p>
+              )}
+              {reclassify.isError && (
+                <p role="alert">Could not reclassify the session.</p>
+              )}
+            </details>
+          )}
           {detail.data.related.length ? (
             <>
               <h4 className="mt-3 font-semibold">Related consented sessions</h4>

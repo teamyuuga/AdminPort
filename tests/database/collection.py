@@ -85,6 +85,9 @@ def check_collection(request, cookie, sql, port):
     assert json.loads(request(journeys, 200, cookie)[1])[0]["id"] == tester["session"]
     assert json.loads(request(journeys + "&session=" + tester["session"], 200, cookie)[1])["events"][0]["name"] == "page_view"
     request(journeys.replace(a, b) + "&session=" + tester["session"], 404, cookie)
+    assert json.loads(request(journeys + "&session=" + tester["session"], 200, cookie,
+                              "PATCH", {"traffic": "owner"})[1])["changed"] == 1
+    assert json.loads(request(journeys, 200, cookie)[1]) == []
     request(exclusion + "&id=" + invitation["id"], 204, cookie, "DELETE")
     collect(a, origin, 409, dict(tester, events=[dict(event, id=uid())]))
     request(base + "/" + a, 204, cookie, "DELETE")
