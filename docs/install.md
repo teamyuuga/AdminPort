@@ -1,9 +1,9 @@
-# Native installation for v0.1.0
+# Native installation
 
-This milestone covers a public landing page, a single administrator, device
-management, optional MFA and per-site settings. Collection, visitor counts,
-and scheduled retention are pending. See [optional binary updates and
-HTTPS routing](updates.md) for existing v0.1.0 installations.
+The native installation includes the public landing page, administration,
+authentication and analytics. Register a site and configure consent before
+collecting events. See [binary updates and HTTPS routing](updates.md) for
+existing installations.
 
 ## Before installation
 

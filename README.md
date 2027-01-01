@@ -2,30 +2,25 @@
 
 Lightweight, self-hosted analytics for developer portfolios.
 
-AdminPort is in early development. The first release will focus on analytics
-for multiple sites managed by a single administrator.
+AdminPort collects consent-aware analytics for multiple sites managed by
+a single administrator. It runs as a native Go service backed by PostgreSQL.
 
 ## Start here
 
-**[v0.1.0 · Foundation and authentication](https://github.com/teamyuuga/AdminPort/milestone/1).**
-The [PostgreSQL schema](migrations/00001_foundation.sql) and
-[isolated SQL checks](tests/database/README.md) are in place. The
-[migration command](docs/database.md#migration-command) passed standalone
-installation, repeat and failed-migration checks on PostgreSQL 16.
-The [administrator setup command](docs/database.md#administrator-setup)
-accepts one account from an interactive terminal. The [native server](docs/server.md)
-serves embedded pages with System, Dark and Light themes. Configured
-installations support password sign-in, [optional TOTP and recovery](docs/recovery.md)
-and device revocation. The [React site manager](docs/server.md#sites)
-stores origins and privacy settings. Tracking starts disabled. The collector
-is still pending. [Native binary updates](docs/updates.md) are opt-in.
+Install the [Linux service](docs/install.md), create a site in the dashboard,
+and follow the [tracker integration guide](docs/tracker.md). New sites start
+disabled. The dashboard supports traffic and engagement reports, journeys,
+owner and tester exclusions, and optional aggregate heatmaps and diagnostics.
+It includes CSV exports, System, Dark and Light themes, optional TOTP, and
+operator recovery. Native updates use verified GitHub builds.
 
 See [native installation and memory measurements](docs/install.md) for
 the Linux package, service limits, audit checks and known limitations.
 
-**Next milestone — [v0.2.0](https://github.com/teamyuuga/AdminPort/milestone/2) · [#8 · Consent-aware tracking and idempotent ingestion](https://github.com/teamyuuga/AdminPort/issues/8).**
-Keep tracking disabled by default. Verify consent, isolation and retries
-on disposable data before enabling collection on any live site.
+Review the [stable release checklist](docs/release-checklist.md) and
+[known limitations](docs/diagnostics.md) before enabling live collection.
+The portfolio's public count is optional and counts recognized browsers
+over a rolling window. It stays hidden until the window has enough data.
 
 | Question | Where to look |
 | --- | --- |
