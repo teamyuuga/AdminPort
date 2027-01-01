@@ -32,7 +32,7 @@ is known. The page_views view selects page_view events from the same log.
 | Event | Site plus client-generated event UUID, linked to exactly one session on that site. Timestamps use timestamptz. |
 | Page view | Read-only reporting convention over events named page_view. No second copy to reconcile. |
 
-## Ingestion rules for the future service
+## Ingestion rules
 
 1. Resolve the site and allowed origin. Reject disabled sites and respect consent
    before accepting a batch. A public site ID grants no access to reports.
@@ -54,8 +54,10 @@ is known. The page_views view selects page_view events from the same log.
    a bounded retry window shorter than raw retention. Never recreate expired
    sessions from a late delivery.
 
-These policies need service code. Composite foreign keys already prevent
-cross-site references. Application queries still need explicit site filters.
+The v1 collector implements exact origins, explicit consent, scoped session
+and visitor IDs, bounded event timestamps, and deduplication. Device
+registration and finer traffic classification remain planned. Composite foreign
+keys prevent cross-site references and report queries also filter by site.
 
 ## Counting visits
 

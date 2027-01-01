@@ -16,10 +16,11 @@ import (
 const cookieName = "__Host-adminport"
 
 type accessControl struct {
-	origin    string
-	sessions  *auth.Sessions
-	sites     http.Handler
-	collector *analytics.Collector
+	origin      string
+	sessions    *auth.Sessions
+	sites       http.Handler
+	collector   *analytics.Collector
+	counterSite string
 }
 
 func validOrigin(origin string) bool {
