@@ -21,7 +21,8 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
     email = sql("SELECT email FROM administrators;")
     account = {"email": email, "password": password.decode()}
     name = "__Host-adminport"
-    settings = {**env, "ADMINPORT_ORIGIN": origin, "ADMINPORT_LISTEN": f"127.0.0.1:{port}"}
+    settings = {**env, "GOMEMLIMIT": "96MiB", "GOMAXPROCS": "2",
+                "ADMINPORT_ORIGIN": origin, "ADMINPORT_LISTEN": f"127.0.0.1:{port}"}
     key = cwd / "factor.key"
     key.write_bytes(os.urandom(32))
     key.chmod(0o600)
@@ -108,9 +109,9 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
             raise RuntimeError("login allows account enumeration")
         time.sleep(0.6)
         old = sign_in()
-        sql("REVOKE UPDATE ON admin_sessions FROM ap_runtime;")
+        sql("REVOKE UPDATE ON admin_sessions FROM adminport;")
         request(base, 503, old)
-        sql("GRANT UPDATE ON admin_sessions TO ap_runtime;")
+        sql("GRANT UPDATE ON admin_sessions TO adminport;")
         request(base, 200, old)
         from sites import check_sites
         check_sites(request, old, sql)
