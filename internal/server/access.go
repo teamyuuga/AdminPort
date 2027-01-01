@@ -197,6 +197,10 @@ func (a *accessControl) private(page bool) http.Handler {
 			a.collector.Traffic(w, r)
 			return
 		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/admin/observations" && a.collector != nil {
+			a.collector.Observations(w, r)
+			return
+		}
 		a.admin(w, r, device, raw)
 	})
 }

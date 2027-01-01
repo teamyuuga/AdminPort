@@ -2,6 +2,8 @@
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
 from uuid import uuid4
 
 
@@ -67,6 +69,37 @@ def check_collection(request, cookie, sql, port):
     assert json.loads(request(report.replace(a, b), 200, cookie)[1])["totals"]["sessions"] == 0
     assert b"total,recognized browsers,1" in request(report + "&format=csv", 200, cookie)[1]
     request(report.replace(str(until), str(from_day)), 400, cookie)
+    observation = dict(event, name="heatmap", label="click", zone="projects", x=3, y=7, layout="wide")
+    performance = dict(event, name="diagnostic", label="navigation", value=1350)
+    collect(a, origin, 400, dict(linked, events=[dict(observation, id=uid(), x=12)]))
+    collect(a, origin, 400, dict(linked, events=[dict(performance, id=uid(), message="private")]))
+    samples = [dict(observation, id=uid()) for _ in range(5)]
+    samples += [dict(performance, id=uid()), dict(event, id=uid(), name="diagnostic", label="script-error")]
+    collect(a, origin, 204, dict(linked, events=samples))
+    collect(a, origin, 204, dict(linked, events=samples))
+    observations = (f"/api/v1/admin/observations?site={a}&from={from_day}&until={until}"
+                    "&kind=click&layout=wide&path=/&zone=projects")
+    request(observations, 401)
+    measured = json.loads(request(observations, 200, cookie)[1])
+    assert measured["cells"] == [dict(x=3, y=7, count=5)]
+    assert measured["metrics"] == [dict(metric="navigation", mean=1350, samples=1),
+                                   dict(metric="script-error", mean=0, samples=1)]
+    assert json.loads(request(observations.replace(a,b), 200, cookie)[1]) == dict(cells=[], metrics=[])
+    for kind in ("scroll", "attention", "dead-click", "repeat-click"):
+        sample = dict(observation, label=kind, x=0, y=4)
+        collect(a, origin, 204, dict(linked, events=[dict(sample,id=uid()) for _ in range(5)]))
+        measured = json.loads(request(observations.replace("kind=click","kind="+kind), 200,cookie)[1])
+        assert measured["cells"] == [dict(x=0,y=4,count=5)]
+    started = perf_counter()
+    # Interleave reporting with accepted duplicate batches. This exercises
+    # the production pool and consent checks without adding visit counts.
+    def retry_reports(index):
+        if index % 2:
+            return request(observations, 200, cookie)[1]
+        return collect(a, origin, 204, dict(linked, events=samples))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(retry_reports, range(20)))
+    print(f"Concurrent observation replay and reporting probe: {perf_counter()-started:.3f}s")
     collect(a, origin, 204, dict(withdraw=True, visitor=visitor))
     assert json.loads(request(report, 200, cookie)[1])["totals"]["recognized"] == 0
     assert sql("SELECT count(*) FROM visitors; SELECT count(*) FROM analytics_sessions WHERE closed_at IS NOT NULL;") == "0\n2"
@@ -93,6 +126,7 @@ def check_collection(request, cookie, sql, port):
     request(base + "/" + a, 204, cookie, "DELETE")
     request(base + "/" + b, 204, cookie, "DELETE")
     assert sql("SELECT count(*) FROM events; SELECT count(*) FROM withdrawn_visitors;") == "0\n0"
+    assert sql("SELECT count(*) FROM heatmap_daily; SELECT count(*) FROM diagnostics_daily;") == "0\n0"
     print("Collection consent, replay, withdrawal, site isolation, and device exclusion passed.")
 
 
@@ -102,13 +136,17 @@ def seed_expired(site, sql):
         WITH old_visitor AS (
           INSERT INTO visitors(site_id, token_digest, consented_at, expires_at)
           VALUES('{site}', decode(repeat('01',32),'hex'),
-                 now()-interval '400 days',now()-interval '200 days')
+                 now()-interval '130 days',now()-interval '60 days')
           RETURNING id
         ), old_session AS (
           INSERT INTO analytics_sessions(site_id,visitor_id,visit_kind,started_at,last_active_at)
-          SELECT '{site}',id,'first',now()-interval '400 days',now()-interval '400 days'
+          SELECT '{site}',id,'first',now()-interval '130 days',now()-interval '130 days'
           FROM old_visitor RETURNING id
         )
         INSERT INTO events(site_id,event_id,session_id,occurred_at,name,page_path)
-        SELECT '{site}',gen_random_uuid(),id,now()-interval '400 days','page_view','/' FROM old_session;
+        SELECT '{site}',gen_random_uuid(),id,now()-interval '130 days','page_view','/' FROM old_session;
+        INSERT INTO heatmap_daily(site_id,day,page_path,label,layout,kind,x,y,samples)
+        VALUES('{site}',current_date-31,'/','projects','wide','click',1,1,5);
+        INSERT INTO diagnostics_daily(site_id,day,metric,samples,total)
+        VALUES('{site}',current_date-31,'navigation',1,2000);
     """)

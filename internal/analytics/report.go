@@ -30,6 +30,7 @@ type breakdown struct {
 type report struct {
 	Totals     totals      `json:"totals"`
 	Breakdowns []breakdown `json:"breakdowns"`
+	Archived   bool        `json:"includes_archived_counts"`
 }
 
 // Report is called only after validating the administrator session.
@@ -80,10 +81,26 @@ func (c *Collector) Report(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "report unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	var archived totals
+	err = tx.QueryRowContext(ctx, `SELECT coalesce(sum(sessions),0),coalesce(sum(returning_sessions),0),coalesce(sum(unidentified),0),
+	    coalesce(sum(page_views),0),coalesce(sum(interactions),0),count(*)>0
+	  FROM archived_daily_counts WHERE site_id=$1 AND day >= $2::text::date AND day < $3::text::date AND traffic_class='external'`,
+		site, q.Get("from"), q.Get("until")).Scan(&archived.Sessions, &archived.Returning, &archived.Unidentified, &archived.PageViews, &archived.Interactions, &data.Archived)
+	if err != nil {
+		http.Error(w, "report unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	t.Sessions += archived.Sessions
+	t.Returning += archived.Returning
+	t.Unidentified += archived.Unidentified
+	t.PageViews += archived.PageViews
+	t.Interactions += archived.Interactions
 	rows, err := tx.QueryContext(ctx, `WITH dimensions AS (
 	    SELECT dimension,label,count(*) AS n
 	    FROM analytics_sessions a CROSS JOIN LATERAL (VALUES
 	      ('referrer',coalesce(a.referrer_host,'Direct or unknown')),
+	      ('campaign',coalesce(a.campaign,'Unknown')),
+	      ('country',coalesce(a.country_code,'Unknown')),
 	      ('device',coalesce(a.device_class,'Unknown')),
 	      ('browser',coalesce(a.browser,'Unknown'))
 	    ) d(dimension,label)

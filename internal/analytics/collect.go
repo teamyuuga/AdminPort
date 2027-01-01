@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -28,20 +29,32 @@ var (
 )
 
 type Collector struct {
-	db    *sql.DB
-	slots chan struct{}
+	db        *sql.DB
+	slots     chan struct{}
+	campaigns map[string]bool
 }
 
 func New(db *sql.DB) *Collector {
-	return &Collector{db: db, slots: make(chan struct{}, 2)}
+	campaigns := map[string]bool{}
+	for _, value := range strings.Split(os.Getenv("ADMINPORT_ALLOWED_CAMPAIGNS"), ",") {
+		if label.MatchString(value) && len(campaigns) < 100 {
+			campaigns[value] = true
+		}
+	}
+	return &Collector{db: db, slots: make(chan struct{}, 2), campaigns: campaigns}
 }
 
 type event struct {
-	ID    string    `json:"id"`
-	Name  string    `json:"name"`
-	Path  string    `json:"path"`
-	Label string    `json:"label,omitempty"`
-	At    time.Time `json:"at"`
+	ID     string    `json:"id"`
+	Name   string    `json:"name"`
+	Path   string    `json:"path"`
+	Label  string    `json:"label,omitempty"`
+	At     time.Time `json:"at"`
+	Layout string    `json:"layout,omitempty"`
+	X      int       `json:"x,omitempty"`
+	Y      int       `json:"y,omitempty"`
+	Value  int       `json:"value,omitempty"`
+	Zone   string    `json:"zone,omitempty"`
 }
 
 type batch struct {
@@ -53,9 +66,13 @@ type batch struct {
 	Events   []event `json:"events,omitempty"`
 	Invite   string  `json:"invite,omitempty"`
 	Device   string  `json:"device,omitempty"`
+	Campaign string  `json:"campaign,omitempty"`
 }
 
 func (b batch) valid(now time.Time) bool {
+	if b.Campaign != "" && (!label.MatchString(b.Campaign) || b.Withdraw || b.Invite != "") {
+		return false
+	}
 	if b.Device != "" {
 		if _, ok := trafficDigest(b.Device); !ok {
 			return false
@@ -80,11 +97,15 @@ func (b batch) valid(now time.Time) bool {
 		}
 		switch e.Name {
 		case "page_view":
-			if e.Label != "" {
+			if e.Label != "" || e.Layout != "" || e.Zone != "" || e.X != 0 || e.Y != 0 || e.Value != 0 {
 				return false
 			}
 		case "interaction":
-			if !label.MatchString(e.Label) {
+			if !label.MatchString(e.Label) || e.Layout != "" || e.Zone != "" || e.X != 0 || e.Y != 0 || e.Value != 0 {
+				return false
+			}
+		case "heatmap", "diagnostic":
+			if !e.validObservation() {
 				return false
 			}
 		default:
@@ -154,7 +175,17 @@ func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	switch err := c.write(r.Context(), site, origin, b, now, r.UserAgent()); {
+	if !c.campaigns[b.Campaign] {
+		b.Campaign = ""
+	}
+	country := ""
+	if os.Getenv("ADMINPORT_TRUST_COUNTRY_HEADER") == "1" {
+		value := r.Header.Get("X-AdminPort-Country")
+		if len(value) == 2 && value[0] >= 'A' && value[0] <= 'Z' && value[1] >= 'A' && value[1] <= 'Z' {
+			country = value
+		}
+	}
+	switch err := c.write(r.Context(), site, origin, b, now, r.UserAgent(), country); {
 	case errors.Is(err, errPolicy):
 		w.WriteHeader(http.StatusForbidden)
 	case errors.Is(err, errSession):
@@ -168,7 +199,7 @@ func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (c *Collector) write(ctx context.Context, site, origin string, b batch, now time.Time, agent string) error {
+func (c *Collector) write(ctx context.Context, site, origin string, b batch, now time.Time, agent, country string) error {
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -243,6 +274,7 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 	for _, e := range b.Events {
 		if err := tx.QueryRowContext(ctx, `SELECT NOT EXISTS (
 		  SELECT 1 FROM events WHERE site_id=$1 AND event_id=$2
+		  UNION ALL SELECT 1 FROM observation_receipts WHERE site_id=$1 AND event_id=$2
 		)`, site, e.ID).Scan(&novel); err != nil {
 			return err
 		}
@@ -252,6 +284,23 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 	}
 	if !novel {
 		return tx.Commit()
+	}
+	// A standalone observation must never create a visitor or session.
+	hasVisitEvent := false
+	for _, e := range b.Events {
+		if e.Name == "page_view" || e.Name == "interaction" {
+			hasVisitEvent = true
+			break
+		}
+	}
+	if !hasVisitEvent {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM analytics_sessions WHERE site_id=$1 AND id=$2)", site, b.Session).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return errSession
+		}
 	}
 
 	var visitor *string
@@ -300,9 +349,9 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 		}
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO analytics_sessions
-	  (site_id,id,visitor_id,visit_kind,started_at,last_active_at,collection_origin,referrer_host,device_class,browser,traffic_class)
-	  VALUES($1,$2,$3,$4,$5,$5,$6,NULLIF($7,''),$8,$9,$10)
-	  ON CONFLICT (site_id,id) DO NOTHING`, site, b.Session, visitor, kind, now, origin, b.Referrer, device, browser, traffic)
+	  (site_id,id,visitor_id,visit_kind,started_at,last_active_at,collection_origin,referrer_host,device_class,browser,traffic_class,campaign,country_code)
+	  VALUES($1,$2,$3,$4,$5,$5,$6,NULLIF($7,''),$8,$9,$10,NULLIF($11,''),NULLIF($12,''))
+	  ON CONFLICT (site_id,id) DO NOTHING`, site, b.Session, visitor, kind, now, origin, b.Referrer, device, browser, traffic, b.Campaign, country)
 	if err != nil {
 		return err
 	}
@@ -319,6 +368,14 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 		return errSession
 	}
 	for _, e := range b.Events {
+		if e.Name == "heatmap" || e.Name == "diagnostic" {
+			if persistent && traffic == "external" {
+				if err := storeObservation(ctx, tx, site, e); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		properties := "{}"
 		if e.Label != "" {
 			data, _ := json.Marshal(map[string]string{"label": e.Label})
@@ -326,7 +383,9 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 		}
 		result, err := tx.ExecContext(ctx, `INSERT INTO events
 		  (site_id,event_id,session_id,occurred_at,name,page_path,properties)
-		  VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (site_id,event_id) DO NOTHING`,
+		  SELECT $1::uuid,$2::uuid,$3::uuid,$4::timestamptz,$5::text,$6::text,$7::jsonb
+		  WHERE NOT EXISTS (SELECT 1 FROM observation_receipts WHERE site_id=$1 AND event_id=$2)
+		  ON CONFLICT (site_id,event_id) DO NOTHING`,
 			site, e.ID, b.Session, e.At, e.Name, e.Path, properties)
 		if err != nil {
 			return err

@@ -40,6 +40,17 @@ both service units on a small host.
 
 ## Pause and recover
 
+For a platform migration, use the package from a successful main build.
+In a private staging directory extract the archive and copy
+`deploy/upgrade.sh`, `deploy/nginx.conf.in` and `deploy/update.py` from the
+same reviewed revision. Run `bash upgrade.sh admin.example.org 8` for
+migration 00008 with the documented Nginx setup. It pauses binary updates,
+checks the backup archive, runs owner migrations, reapplies the runtime
+grants and tests the public service before resuming the timer with the new
+platform fingerprint. Database changes in this path are additive. On failure
+the script restores the previous executable and configuration. The previous
+database backup remains available and the timer stays stopped.
+
 Run `sudo systemctl disable --now adminport-update.timer` and let any active
 update finish. A failed health check after a swap restores the previous
 executable and restarts it. A later timer tick can retry the same revision.

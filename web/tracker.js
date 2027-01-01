@@ -12,6 +12,7 @@
   const path = script.dataset.path || "/";
   const options = { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", cache: "no-store" };
   const label = /^[a-z][a-z0-9-]{0,63}$/;
+  const allowedCampaigns = (script.dataset.campaigns || "").split(",");
   const queue = [];
   let mode = "disabled";
   let consent = false;
@@ -70,6 +71,10 @@
     const entries = queue.slice(0, 20);
     const batch = { session: entries[0].session, consent: persistent(), referrer: referrer() };
     if (visitor) batch.visitor = visitor;
+    if (allowedCampaigns.length && allowedCampaigns[0]) {
+      const campaign = new URL(location.href).searchParams.get("utm_campaign");
+      if (label.test(campaign || "") && allowedCampaigns.includes(campaign)) batch.campaign = campaign;
+    }
     const device = read("localStorage", "device");
     if (device) batch.device = device;
     batch.events = entries.filter(entry => entry.session === batch.session).map(entry => entry.event);
@@ -108,9 +113,9 @@
       }
     }
   }
-  function record(name, value) {
+  function record(name, value, extra = {}) {
     if (!enabled || queue.length >= 40) return;
-    const event = { id: crypto.randomUUID(), name, path, at: new Date().toISOString() };
+    const event = { id: crypto.randomUUID(), name, path, at: new Date().toISOString(), ...extra };
     if (value) event.label = value;
     queue.push({session: session(), event});
     void flush();
@@ -127,6 +132,95 @@
     }
     enabled = true;
     record("page_view");
+    startObservations();
+  }
+  let monitoring = false;
+  function startObservations() {
+    if (monitoring || !persistent()) return;
+    monitoring = true;
+    let remaining = 60;
+    function observe(name, kind, extra) {
+      if (enabled && consent && remaining > 0) {
+        remaining--;
+        record(name, kind, extra);
+      }
+    }
+    if (script.dataset.heatmaps === "true") {
+      const bucket = (portion) => Math.max(0, Math.min(11, Math.floor(portion * 12)));
+      const layout = () => matchMedia("(max-width: 640px)").matches ? "compact" : "wide";
+      let recent;
+      let lastActivity = performance.now();
+      let scrollBucket = -1;
+      let activeSteps = 0;
+      let scrollPending = false;
+      document.addEventListener("click", event => {
+        if (!event.isTrusted || !enabled || !consent || !(event.target instanceof Element)) return;
+        lastActivity = performance.now();
+        if (event.target.closest("form,input,select,textarea,[contenteditable],[data-adminport-ignore]")) return;
+        const area = event.target.closest("[data-adminport-zone]");
+        const zone = area?.dataset.adminportZone;
+        if (!label.test(zone || "")) return;
+        const rect = area.getBoundingClientRect();
+        if (rect.width < 8 || rect.height < 8) return;
+        const x = bucket((event.clientX - rect.left) / rect.width);
+        const y = bucket((event.clientY - rect.top) / rect.height);
+        const current = zone + ":" + x + ":" + y;
+        const now = performance.now();
+        const repeated = recent?.key === current && now - recent.at < 1000;
+        recent = { key: current, at: now, count: repeated ? recent.count + 1 : 1 };
+        const interactive = event.target.closest("a,button,summary,[role=button],[role=link]");
+        const fields = { x, y, layout: layout(), zone };
+        observe("heatmap", "click", fields);
+        if (!interactive) observe("heatmap", "dead-click", fields);
+        if (recent.count === 3) observe("heatmap", "repeat-click", fields);
+      }, { passive: true });
+      window.addEventListener("scroll", () => {
+        if (!enabled || !consent || scrollPending) return;
+        scrollPending = true;
+        setTimeout(() => {
+          scrollPending = false;
+          lastActivity = performance.now();
+          const height = document.documentElement.scrollHeight;
+          const depth = bucket((scrollY + innerHeight) / Math.max(1, height));
+          if (depth <= scrollBucket) return;
+          scrollBucket = depth;
+          observe("heatmap", "scroll", { layout: layout(), zone: "page", y: depth });
+        }, 250);
+      }, { passive: true });
+      window.setInterval(() => {
+        if (document.visibilityState !== "visible" || !document.hasFocus() ||
+            !enabled || !consent || performance.now() - lastActivity > 30_000 || activeSteps >= 12) return;
+        observe("heatmap", "attention", { layout: layout(), zone: "page", y: activeSteps++ });
+      }, 5000);
+    }
+    if (script.dataset.performance === "true" && Math.random() < 0.1) {
+      const timing = (name, ms) => {
+        if (!Number.isFinite(ms) || ms <= 0 || ms > 60_000) return;
+        observe("diagnostic", name, { value: Math.max(50, Math.round(ms / 50) * 50) });
+      };
+      const navigation = () => timing("navigation", performance.getEntriesByType?.("navigation")?.[0]?.duration);
+      if (document.readyState === "complete") navigation();
+      else window.addEventListener("load", () => setTimeout(navigation, 0), { once: true });
+      if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentful-paint")) {
+        try {
+          let latest = 0;
+          observer.disconnect();
+          const lcp = new PerformanceObserver(list => {
+            const at = list.getEntries().at(-1)?.startTime;
+            if (Number.isFinite(at)) latest = at;
+          });
+          lcp.observe({ type: "largest-contentful-paint", buffered: true });
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState !== "hidden") return;
+            const at = lcp.takeRecords().at(-1)?.startTime ?? latest;
+            timing("largest-paint", at);
+            lcp.disconnect();
+          }, { once: true });
+        } catch { /* Performance APIs vary by browser. */ }
+      }
+      window.addEventListener("error", () => observe("diagnostic", "script-error", {}), { once: true });
+      window.addEventListener("unhandledrejection", () => observe("diagnostic", "rejection", {}), { once: true });
+    }
   }
   async function setConsent(allow) {
     if (allow !== true && allow !== false) return false;

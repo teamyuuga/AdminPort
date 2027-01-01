@@ -1,6 +1,6 @@
 # 002 · Independent API, tracker and application versions
 
-**Accepted design. Implementation pending.**
+**Accepted. The v1 tracker and API paths are implemented.**
 
 Developers may leave a tracking snippet on their site through many AdminPort
 upgrades. Keep the public contract stable so a server upgrade does not require
