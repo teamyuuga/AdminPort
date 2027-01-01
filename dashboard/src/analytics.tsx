@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { Journeys } from "./journeys";
 
 const reportSchema = z.object({
   totals: z.object({
@@ -39,12 +40,13 @@ function utcDay(offset = 0) {
 export function Analytics({
   sites,
 }: {
-  sites: { name: string; id: string }[];
+  sites: { name: string; id: string; origins: string[] }[];
 }) {
   const [choice, setChoice] = useState("");
   const [from, setFrom] = useState(utcDay(-29));
   const [through, setThrough] = useState(utcDay());
-  const site = sites.find((item) => item.id === choice)?.id || sites[0]?.id;
+  const selectedSite = sites.find((item) => item.id === choice) || sites[0];
+  const site = selectedSite?.id;
   const span = Date.parse(through) - Date.parse(from);
   const valid = span >= 0 && span < 90 * 86_400_000;
   const until = valid
@@ -166,6 +168,9 @@ export function Analytics({
                 </div>
               </>
             )
+          )}
+          {selectedSite?.origins[0] && (
+            <Journeys key={site} site={site} origin={selectedSite.origins[0]} />
           )}
         </>
       )}

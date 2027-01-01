@@ -199,7 +199,8 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
         required = {"admin.init", "login", "session.revoked", "session.revoked_all",
                     "session.evicted", "site.create", "site.update", "site.delete",
                     "mfa.begin", "mfa.enroll", "mfa.challenge", "mfa.recovery", "report.export",
-                    "operator.reset-password", "operator.reset-mfa", "operator.revoke-sessions"}
+                    "operator.reset-password", "operator.reset-mfa", "operator.revoke-sessions",
+                    "traffic.invite", "traffic.revoke"}
         success = set(sql("SELECT DISTINCT action FROM audit_logs WHERE succeeded").splitlines())
         failures = set(sql("SELECT DISTINCT action FROM audit_logs WHERE NOT succeeded").splitlines())
         if success != required or failures != {"login", "mfa.challenge", "mfa.enroll"}:

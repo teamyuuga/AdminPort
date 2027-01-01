@@ -8,3 +8,4 @@ GRANT SELECT, INSERT, UPDATE ON admin_sessions TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON recovery_codes, sites, site_origins TO adminport;
 GRANT INSERT ON audit_logs TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON visitors, analytics_sessions, events, withdrawn_visitors TO adminport;
+GRANT SELECT, INSERT, UPDATE, DELETE ON traffic_registrations TO adminport;

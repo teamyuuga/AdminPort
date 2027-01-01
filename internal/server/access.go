@@ -185,6 +185,14 @@ func (a *accessControl) private(page bool) http.Handler {
 			a.collector.Report(w, r)
 			return
 		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/admin/journeys" && a.collector != nil {
+			a.collector.Journeys(w, r)
+			return
+		}
+		if r.URL.Path == "/api/v1/admin/traffic" && a.collector != nil {
+			a.collector.Traffic(w, r)
+			return
+		}
 		a.admin(w, r, device, raw)
 	})
 }

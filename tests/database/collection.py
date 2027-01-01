@@ -1,5 +1,6 @@
 """Exercise the public collection API using two synthetic sites."""
 import json
+import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -70,10 +71,26 @@ def check_collection(request, cookie, sql, port):
     assert json.loads(request(report, 200, cookie)[1])["totals"]["recognized"] == 0
     assert sql("SELECT count(*) FROM visitors; SELECT count(*) FROM analytics_sessions WHERE closed_at IS NOT NULL;") == "0\n2"
     collect(a, origin, 403, dict(linked, session=uid(), events=[dict(event, id=uid())]))
+    exclusion = "/api/v1/admin/traffic?site=" + a
+    invitation = json.loads(request(exclusion, 201, cookie, "POST", {"kind": "internal"})[1])
+    device = secrets.token_urlsafe(32)
+    assert invitation["invite"] not in request(exclusion, 200, cookie)[1].decode()
+    collect(b, origin, 403, dict(invite=invitation["invite"], device=device))
+    collect(a, origin, 204, dict(invite=invitation["invite"], device=device))
+    collect(a, origin, 403, dict(invite=invitation["invite"], device=secrets.token_urlsafe(32)))
+    tester = dict(linked, device=device, visitor=uid(), session=uid(), events=[dict(event, id=uid())])
+    collect(a, origin, 204, tester)
+    assert json.loads(request(report, 200, cookie)[1])["totals"]["sessions"] == 3
+    journeys = f"/api/v1/admin/journeys?site={a}&traffic=internal"
+    assert json.loads(request(journeys, 200, cookie)[1])[0]["id"] == tester["session"]
+    assert json.loads(request(journeys + "&session=" + tester["session"], 200, cookie)[1])["events"][0]["name"] == "page_view"
+    request(journeys.replace(a, b) + "&session=" + tester["session"], 404, cookie)
+    request(exclusion + "&id=" + invitation["id"], 204, cookie, "DELETE")
+    collect(a, origin, 409, dict(tester, events=[dict(event, id=uid())]))
     request(base + "/" + a, 204, cookie, "DELETE")
     request(base + "/" + b, 204, cookie, "DELETE")
     assert sql("SELECT count(*) FROM events; SELECT count(*) FROM withdrawn_visitors;") == "0\n0"
-    print("Collection consent, CORS, replay, withdrawal and site isolation passed.")
+    print("Collection consent, replay, withdrawal, site isolation, and device exclusion passed.")
 
 
 def seed_expired(site, sql):

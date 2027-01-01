@@ -9,7 +9,8 @@ INSERT INTO sites(name,visitor_days,event_days,session_days)
 VALUES ($1,$2,$3,$4) RETURNING id::text AS site_key;
 
 -- name: UpdateSite :execrows
-UPDATE sites SET name=$1,tracking_mode=$2,visitor_days=$3,event_days=$4,session_days=$5
+UPDATE sites SET name=$1,tracking_mode=$2,visitor_days=$3,event_days=$4,session_days=$5,
+    collection_started_at=CASE WHEN tracking_mode=$2 AND visitor_days=$3 AND session_days=$5 THEN collection_started_at ELSE NULL END
 WHERE id=sqlc.arg(site_key)::text::uuid;
 
 -- name: RemoveSite :execrows
