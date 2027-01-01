@@ -49,6 +49,7 @@ async function api(path = "", method = "GET", body?: unknown) {
   const res = await fetch(url + path, {
     method,
     mode: "same-origin",
+    referrerPolicy: "same-origin",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-AdminPort-Request": "1" },
     body: body ? JSON.stringify(body) : undefined,

@@ -8,6 +8,7 @@ function request(path, method, body) {
     body,
     credentials: "same-origin",
     mode: "same-origin",
+    referrerPolicy: "same-origin",
     redirect: "error",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-AdminPort-Request": "1" },
@@ -111,6 +112,7 @@ async function setupFactor() {
   const start = document.querySelector("#enroll");
   const confirm = document.querySelector("#confirm");
   const key = document.querySelector("#setup-key");
+  const qr = document.querySelector("#setup-qr");
   let ticket;
   document.querySelector("#factor").hidden = false;
   if (enabled || !available) {
@@ -135,12 +137,14 @@ async function setupFactor() {
         if (beginning) {
           ticket = data.ticket;
           key.textContent = data.secret;
+          qr.src = "data:image/png;base64," + data.qr_png;
           start.hidden = true;
           confirm.hidden = false;
           message.textContent = "Finish setup within five minutes.";
           confirm.querySelector("input").focus();
         } else {
           key.textContent = "";
+          qr.removeAttribute("src");
           ticket = null;
           const codes = document.querySelector("#codes");
           codes.querySelector("pre").textContent = data.join("\n");

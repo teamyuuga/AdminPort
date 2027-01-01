@@ -197,6 +197,7 @@ paths:
                 properties:
                   secret: {type: string}
                   ticket: {type: string}
+                  qr_png: {type: string, contentEncoding: base64, contentMediaType: image/png}
         '400': {description: Invalid enrollment}
         '401': {description: Authentication required}
         '403': {description: Disallowed request}

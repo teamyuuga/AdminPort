@@ -36,8 +36,8 @@ messages or shell arguments.
 ## Enrollment and sign-in
 
 1. Sign in at /login. Under Two-step verification, re-enter the password.
-2. Add the displayed setup key to the authenticator as a time-based entry.
-   Use six digits, SHA-1 and a 30-second period. Enter the current code
+2. Scan the QR code with your authenticator app. For manual setup, use the
+   displayed key with six digits, SHA-1 and a 30-second period. Enter the current code
    within five minutes in the original browser session.
 3. Enrollment signs out all devices. Save all ten one-time codes in a
    password manager before leaving the page. Each code has 128 random bits.

@@ -102,6 +102,9 @@ func routes(access *accessControl) http.Handler {
 			media = "text/css"
 		}
 		serve := func(w http.ResponseWriter, req *http.Request) {
+			if (path == "/" || path == "/login") && access.redirectSignedIn(w, req) {
+				return
+			}
 			w.Header().Set("Content-Type", media+"; charset=utf-8")
 			if req.Method != http.MethodHead {
 				_, _ = w.Write(body)
@@ -125,6 +128,8 @@ func routes(access *accessControl) http.Handler {
 	return r
 }
 
+const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+
 func protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
@@ -132,7 +137,7 @@ func protect(next http.Handler) http.Handler {
 		r = r.WithContext(ctx)
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
-		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+		h.Set("Content-Security-Policy", contentPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")

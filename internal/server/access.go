@@ -101,6 +101,23 @@ func (a *accessControl) login(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (a *accessControl) redirectSignedIn(w http.ResponseWriter, r *http.Request) bool {
+	raw := token(r)
+	if raw == "" || !a.allowed(r) {
+		return false
+	}
+	_, err := a.sessions.Check(r.Context(), raw)
+	if errors.Is(err, auth.ErrSession) {
+		return false
+	}
+	if err != nil {
+		failure(w, 503, "unavailable")
+		return true
+	}
+	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	return true
+}
+
 func (a *accessControl) private(page bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw := token(r)
@@ -152,6 +169,7 @@ func (a *accessControl) private(page bool) http.Handler {
 				failure(w, 503, "unavailable")
 				return
 			}
+			w.Header().Set("Content-Security-Policy", strings.Replace(contentPolicy, "img-src 'self';", "img-src 'self' data:;", 1))
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write(body)
 			return
