@@ -4,3 +4,5 @@ __pycache__/
 .env
 .env.*
 !.env.example
+/dashboard/node_modules/
+/web/ui/dist/

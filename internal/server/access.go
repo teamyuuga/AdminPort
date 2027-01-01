@@ -17,6 +17,7 @@ const cookieName = "__Host-adminport"
 type accessControl struct {
 	origin   string
 	sessions *auth.Sessions
+	sites    http.Handler
 }
 
 func validOrigin(origin string) bool {
@@ -121,6 +122,27 @@ func (a *accessControl) private(page bool) http.Handler {
 			return
 		}
 		if page {
+			if r.Method == "GET" {
+				file, media := "", ""
+				switch r.URL.Path {
+				case "/dashboard/sites":
+					file, media = "index.html", "text/html"
+				case "/dashboard/sites/app.js":
+					file, media = "app.js", "text/javascript"
+				case "/dashboard/sites/app.css":
+					file, media = "app.css", "text/css"
+				}
+				if file != "" {
+					body, err := web.Public.ReadFile("ui/dist/" + file)
+					if err != nil {
+						failure(w, 503, "dashboard_build_missing")
+						return
+					}
+					w.Header().Set("Content-Type", media+"; charset=utf-8")
+					_, _ = w.Write(body)
+					return
+				}
+			}
 			if r.Method != "GET" || (r.URL.Path != "/dashboard" && r.URL.Path != "/dashboard/") {
 				http.NotFound(w, r)
 				return
@@ -132,6 +154,10 @@ func (a *accessControl) private(page bool) http.Handler {
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write(body)
+			return
+		}
+		if r.URL.Path == "/api/v1/admin/sites" || strings.HasPrefix(r.URL.Path, "/api/v1/admin/sites/") {
+			a.sites.ServeHTTP(w, r)
 			return
 		}
 		a.admin(w, r, device, raw)

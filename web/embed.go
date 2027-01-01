@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed index.html login.html theme.js site.css account.js signin.html devices.html
+//go:embed index.html login.html theme.js site.css account.js signin.html devices.html ui
 var Public embed.FS

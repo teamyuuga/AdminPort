@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/teamyuuga/AdminPort/internal/auth"
 	"github.com/teamyuuga/AdminPort/internal/database"
+	"github.com/teamyuuga/AdminPort/internal/sites"
 	"github.com/teamyuuga/AdminPort/web"
 )
 
@@ -37,7 +38,7 @@ func Serve(ctx context.Context, address string) error {
 			return err
 		}
 		defer db.Close()
-		access = &accessControl{origin, auth.NewSessions(db)}
+		access = &accessControl{origin, auth.NewSessions(db), sites.Routes(db)}
 		if err := access.sessions.ConfigureMFA(os.Getenv("ADMINPORT_MFA_KEY_FILE")); err != nil {
 			return errors.New("cannot load private MFA key file")
 		}
@@ -126,6 +127,9 @@ func routes(access *accessControl) http.Handler {
 
 func protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+		defer cancel()
+		r = r.WithContext(ctx)
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")

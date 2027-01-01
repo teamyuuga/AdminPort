@@ -15,11 +15,11 @@ def authenticator(secret, step):
     return f"{value % 1000000:06d}"
 
 
-def check_factors(app, cwd, env, request, sign_in, account, sql, reset_password):
+def check_factors(app, cwd, env, request, sign_in, account, sql, reset_password, operator_url):
     def operator(command, allow=True):
         settings = env.copy()
         if allow:
-            settings["ADMINPORT_OPERATOR_DATABASE_URL"] = env["ADMINPORT_DATABASE_URL"]
+            settings["ADMINPORT_OPERATOR_DATABASE_URL"] = operator_url
         result = subprocess.run([app, "admin", command], cwd=cwd, env=settings,
                                 capture_output=True, timeout=20)
         if result.returncode != (0 if allow else 1) or b"postgres://" in result.stdout + result.stderr:

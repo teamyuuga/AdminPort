@@ -1,0 +1,125 @@
+@import "tailwindcss";
+:root {
+  color-scheme: light;
+  --base: #f6f8f4;
+  --ink: #122829;
+  --muted: #475f60;
+  --accent: #086548;
+  --panel: white;
+  --line: #c8d6d2;
+  --wash: #dcf5e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root {
+  --base: light-dark(#f6f8f4, #0e161a);
+  --ink: light-dark(#122829, #eff6f3);
+  --muted: light-dark(#475f60, #acbfbe);
+  --accent: light-dark(#086548, #7ce7c0);
+  --panel: light-dark(white, #162328);
+  --line: light-dark(#c8d6d2, #334347);
+  --wash: light-dark(#dcf5e8, #234437);
+}
+body {
+  background: var(--base);
+  color: var(--ink);
+}
+header {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+nav,
+main {
+  max-width: 1080px;
+  margin: auto;
+  width: 92%;
+}
+nav,
+.brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 36px);
+}
+nav {
+  padding: 18px 0;
+  font-size: 14px;
+  font-weight: 550;
+}
+.brand {
+  font-size: 19px;
+  font-weight: 700;
+  gap: 8px;
+  margin-right: auto;
+  letter-spacing: -0.03em;
+}
+.mode select {
+  margin: 0;
+  width: auto;
+}
+main {
+  padding: clamp(32px, 6vw, 78px) 0;
+}
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.badge {
+  border-radius: 20px;
+  background: var(--wash);
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.badge,
+.icon,
+[aria-current],
+.brand svg {
+  color: var(--accent);
+}
+p {
+  color: var(--muted);
+}
+button,
+select {
+  cursor: pointer;
+}
+label,
+legend {
+  font-size: 14px;
+  font-weight: 550;
+}
+input,
+textarea,
+select {
+  display: block;
+  margin-top: 6px;
+  font-weight: 400;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  width: 100%;
+  padding: 9px 10px;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[role="alert"] {
+  color: light-dark(#af2626, #ffa6a6);
+}
+@media (max-width: 460px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  input,
+  textarea {
+    font-size: 16px;
+  }
+}

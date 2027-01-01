@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sites · AdminPort</title>
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="/"
+          ><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="currentColor" />
+            <path
+              d="M8 22v-6m8 6V8m8 14V12"
+              stroke="var(--base)"
+              stroke-width="3.6"
+              stroke-linecap="round"
+            /></svg
+          >AdminPort</a
+        >
+        <a href="/dashboard/sites" aria-current="page">Sites</a
+        ><a href="/dashboard">Account</a>
+        <label class="mode" hidden
+          ><select aria-label="Color theme">
+            <option value="system">System</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select></label
+        >
+      </nav>
+    </header>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
