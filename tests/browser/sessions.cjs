@@ -65,7 +65,17 @@ async function check() {
             );
         });
         const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
+        page.on("pageerror", (error) => {
+          errors.push(error.message);
+          console.error(engine.name(), error.message);
+        });
+        page.on("requestfailed", (request) => {
+          console.error(
+            engine.name(),
+            new URL(request.url()).pathname,
+            request.failure()?.errorText,
+          );
+        });
         await page.goto(site + "/dashboard");
         assert.equal(page.url(), site + "/login");
         await page.getByLabel("Email").fill(email);
@@ -82,6 +92,9 @@ async function check() {
           .waitFor();
         await page.getByRole("link", { name: "Sites" }).click();
         await page.waitForURL(site + "/dashboard/sites");
+        await page
+          .getByRole("heading", { name: "Sites", exact: true })
+          .waitFor();
         await page
           .getByRole("button", { name: "Add site", exact: true })
           .click();
@@ -116,6 +129,8 @@ async function check() {
           .getByRole("button", { name: "Delete permanently" })
           .click();
         await page.getByText("Add your first website").waitFor();
+        await page.getByRole("link", { name: "Analytics" }).click();
+        await page.getByText(/to see its visitor reports/).waitFor();
         await page.getByRole("link", { name: "Account" }).click();
         await page
           .getByText(/This device/)
