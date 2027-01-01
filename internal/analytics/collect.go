@@ -383,7 +383,7 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 		}
 		result, err := tx.ExecContext(ctx, `INSERT INTO events
 		  (site_id,event_id,session_id,occurred_at,name,page_path,properties)
-		  SELECT $1,$2,$3,$4,$5,$6,$7
+		  SELECT $1::uuid,$2::uuid,$3::uuid,$4::timestamptz,$5::text,$6::text,$7::jsonb
 		  WHERE NOT EXISTS (SELECT 1 FROM observation_receipts WHERE site_id=$1 AND event_id=$2)
 		  ON CONFLICT (site_id,event_id) DO NOTHING`,
 			site, e.ID, b.Session, e.At, e.Name, e.Path, properties)
