@@ -55,5 +55,5 @@ owner init
 sudo systemctl daemon-reload
 sudo systemctl enable --now adminport.service
 curl --retry 5 --retry-connrefused --fail --silent --show-error http://127.0.0.1:8040/health
-sudo systemctl show adminport -p ActiveState -p MemoryCurrent
+sudo systemctl --no-pager show adminport -p ActiveState -p MemoryCurrent
 echo "Loopback service ready. Back up /etc/adminport/mfa.key separately. HTTPS routing is still required."
