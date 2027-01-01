@@ -11,16 +11,16 @@ func (c *Collector) Retain(ctx context.Context) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
+		work, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := c.purge(work)
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			slog.Warn("Analytics retention could not finish")
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			work, cancel := context.WithTimeout(ctx, 5*time.Second)
-			err := c.purge(work)
-			cancel()
-			if err != nil && ctx.Err() == nil {
-				slog.Warn("Analytics retention could not finish")
-			}
 		}
 	}
 }

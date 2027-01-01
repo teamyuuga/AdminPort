@@ -115,7 +115,7 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
         request(base, 200, old)
         from sites import check_sites
         check_sites(request, old, sql)
-        from collection import check_collection
+        from collection import check_collection, seed_expired
         check_collection(request, old, sql, port)
         active = sign_in(old)
         if active == old:
@@ -173,11 +173,19 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
                        visitor_days=60, event_days=90, session_days=120)
         user = sign_in()
         saved = json.loads(request(path, 201, user, "POST", fixture)[1])
+        seed_expired(saved["id"], sql)
         request(base + "/current", 204, user, "DELETE")
         memory("peak through concurrent logins and site management", "VmHWM")
         stop(proc)
         proc = start()
         ready()
+        for _ in range(40):
+            if sql("SELECT (SELECT count(*) FROM visitors) + (SELECT count(*) FROM analytics_sessions) + (SELECT count(*) FROM events)") == "0":
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("analytics retention did not remove expired data")
+        print("Analytics retention removed expired events, identities and sessions.")
         request(base, 401, user)
         user = sign_in()
         target = path + "/" + saved["id"]

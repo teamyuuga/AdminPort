@@ -226,9 +226,9 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 			return errPolicy
 		}
 		err = tx.QueryRowContext(ctx, `INSERT INTO visitors(site_id,token_digest,consented_at,expires_at)
-		  VALUES ($1,$2,$3,$3+make_interval(days=>$4))
+		  VALUES ($1,$2,$3,$4)
 		  ON CONFLICT (site_id,token_digest) DO UPDATE SET token_digest=EXCLUDED.token_digest
-		  WHERE visitors.expires_at > $3 RETURNING id::text`, site, digest[:], now, days).Scan(&id)
+		  WHERE visitors.expires_at > $3 RETURNING id::text`, site, digest[:], now, now.AddDate(0, 0, days)).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errSession
 		}

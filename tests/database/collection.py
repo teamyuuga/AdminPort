@@ -40,9 +40,13 @@ def check_collection(request, cookie, sql, port):
     collect(a, origin, 400, dict(anonymous, events=[dict(event, at=(datetime.now(timezone.utc) -
                                                                     timedelta(hours=1)).isoformat())]))
     collect(a, origin, 400, dict(anonymous, events=[dict(event, password="private")]))
-    collect(a, origin, 204, anonymous)
+    earlier = datetime.now(timezone.utc) - timedelta(minutes=2)
+    interaction = dict(id=uid(), name="interaction", label="project-open", path="/",
+                       at=earlier.isoformat())
+    collect(a, origin, 204, dict(anonymous, events=[event, interaction]))
     collect(a, origin, 204, dict(anonymous, session=uid()))
-    assert sql("SELECT count(*) FROM events; SELECT count(*) FROM analytics_sessions;") == "1\n1"
+    assert sql("SELECT count(*) FROM events; SELECT count(*) FROM analytics_sessions;") == "2\n1"
+    assert sql("SELECT name FROM events ORDER BY occurred_at") == "interaction\npage_view"
     collect(b, origin, 403, anonymous)
     request(base + "/" + a, 200, cookie, "PUT", dict(first, tracking_mode="consent"))
     visitor = uid()
@@ -58,3 +62,21 @@ def check_collection(request, cookie, sql, port):
     request(base + "/" + b, 204, cookie, "DELETE")
     assert sql("SELECT count(*) FROM events; SELECT count(*) FROM withdrawn_visitors;") == "0\n0"
     print("Collection consent, CORS, replay, withdrawal and site isolation passed.")
+
+
+def seed_expired(site, sql):
+    # This UUID was allocated by the disposable test database.
+    sql(f"""
+        WITH old_visitor AS (
+          INSERT INTO visitors(site_id, token_digest, consented_at, expires_at)
+          VALUES('{site}', decode(repeat('01',32),'hex'),
+                 now()-interval '400 days',now()-interval '200 days')
+          RETURNING id
+        ), old_session AS (
+          INSERT INTO analytics_sessions(site_id,visitor_id,visit_kind,started_at,last_active_at)
+          SELECT '{site}',id,'first',now()-interval '400 days',now()-interval '400 days'
+          FROM old_visitor RETURNING id
+        )
+        INSERT INTO events(site_id,event_id,session_id,occurred_at,name,page_path)
+        SELECT '{site}',gen_random_uuid(),id,now()-interval '400 days','page_view','/' FROM old_session;
+    """)
