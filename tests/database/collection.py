@@ -2,6 +2,8 @@
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
 from uuid import uuid4
 
 
@@ -88,6 +90,16 @@ def check_collection(request, cookie, sql, port):
         collect(a, origin, 204, dict(linked, events=[dict(sample,id=uid()) for _ in range(5)]))
         measured = json.loads(request(observations.replace("kind=click","kind="+kind), 200,cookie)[1])
         assert measured["cells"] == [dict(x=0,y=4,count=5)]
+    started = perf_counter()
+    # Interleave reporting with accepted duplicate batches. This exercises
+    # the production pool and consent checks without adding visit counts.
+    def retry_reports(index):
+        if index % 2:
+            return request(observations, 200, cookie)[1]
+        return collect(a, origin, 204, dict(linked, events=samples))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(retry_reports, range(20)))
+    print(f"Concurrent observation replay and reporting probe: {perf_counter()-started:.3f}s")
     collect(a, origin, 204, dict(withdraw=True, visitor=visitor))
     assert json.loads(request(report, 200, cookie)[1])["totals"]["recognized"] == 0
     assert sql("SELECT count(*) FROM visitors; SELECT count(*) FROM analytics_sessions WHERE closed_at IS NOT NULL;") == "0\n2"

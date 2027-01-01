@@ -13,11 +13,12 @@ git archive "$baseline" | tar -x -C "$source"
     CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$RUNNER_TEMP/adminport-baseline" ./cmd/adminport
 )
 cd /
+sudo install -m 0755 "$RUNNER_TEMP/adminport-baseline" /usr/local/bin/adminport-baseline-test
 sudo -u postgres "$PG_BIN/createdb" -O adminport_owner native_upgrade
 sudo -u postgres "$PG_BIN/createdb" -O adminport_owner native_restore
 owner() { sudo -u adminport_owner "$PG_BIN/psql" -X -At -v ON_ERROR_STOP=1 "$@"; }
 dsn='postgres://adminport_owner@localhost/native_upgrade?host=/var/run/postgresql&sslmode=disable'
-sudo -u adminport_owner env ADMINPORT_DATABASE_URL="$dsn" "$RUNNER_TEMP/adminport-baseline" migrate
+sudo -u adminport_owner env ADMINPORT_DATABASE_URL="$dsn" /usr/local/bin/adminport-baseline-test migrate
 test "$(owner -d native_upgrade -c 'SELECT max(version_id) FROM goose_db_version WHERE is_applied')" = 4
 owner -d native_upgrade <<'SQL'
 INSERT INTO sites(name) VALUES ('Upgrade fixture');
@@ -29,7 +30,7 @@ sudo -u adminport_owner "$PG_BIN/pg_dump" -Fc native_upgrade > "$backup"
 sudo -u adminport_owner "$PG_BIN/pg_restore" -e -d native_restore < "$backup"
 test "$(owner -d native_restore -c 'SELECT max(version_id) FROM goose_db_version WHERE is_applied')" = 4
 test "$(owner -d native_restore -c 'SELECT origin FROM site_origins')" = https://upgrade.example
-sudo -u adminport_owner env ADMINPORT_DATABASE_URL="$dsn" "$RUNNER_TEMP/adminport-linux-amd64" migrate
+sudo -u adminport_owner env ADMINPORT_DATABASE_URL="$dsn" /usr/local/bin/adminport migrate
 version=$(owner -d adminport -c 'SELECT max(version_id) FROM goose_db_version WHERE is_applied')
 test "$(owner -d native_upgrade -c 'SELECT max(version_id) FROM goose_db_version WHERE is_applied')" = "$version"
 test "$(owner -d native_upgrade -c 'SELECT tracking_mode FROM sites')" = disabled

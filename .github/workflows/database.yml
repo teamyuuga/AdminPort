@@ -71,6 +71,7 @@ jobs:
           bash -n deploy/route.sh
           bash -n deploy/enable-updates.sh
           bash -n deploy/upgrade.sh
+          bash -n deploy/provision-site.sh
           systemd-analyze verify deploy/adminport-update.service deploy/adminport-update.timer
           go build -mod=readonly -o "$RUNNER_TEMP/adminport" ./cmd/adminport
           sed "s|/usr/local/bin/adminport|$RUNNER_TEMP/adminport|" deploy/adminport.service > "$RUNNER_TEMP/adminport.service"
