@@ -157,3 +157,12 @@ form [role=alert] { margin: 0; }
   figcaption { font-size: .9rem; flex-wrap: wrap; }
   small, .days { font-size: .72rem; }
 }
+#setup-qr {
+  display: block;
+  box-sizing: content-box;
+  max-width: calc(100% - 32px);
+  height: auto;
+  padding: 16px;
+  margin: 12px 0;
+  background: white;
+}

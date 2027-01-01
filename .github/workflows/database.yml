@@ -74,7 +74,9 @@ jobs:
           sed "s|/usr/local/bin/adminport|$RUNNER_TEMP/adminport|" deploy/adminport.service > "$RUNNER_TEMP/adminport.service"
           systemd-analyze verify "$RUNNER_TEMP/adminport.service"
       - name: Install browser test tools
-        run: npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          "$RUNNER_TEMP/node_modules/.bin/playwright-core" install --with-deps firefox
       - name: Test migrations, setup and authenticated browser sessions
         env:
           TEST_BROWSER: "1"

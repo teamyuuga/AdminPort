@@ -48,8 +48,13 @@
           <button class="action">Set up authenticator</button>
         </form>
         <form id="confirm" method="post" hidden>
-          <p>Enter this setup key in your authenticator app as a time-based account. Keep it private.</p>
-          <code id="setup-key"></code>
+          <p>Scan this QR code with your authenticator app.</p>
+          <img id="setup-qr" width="240" height="240" alt="AdminPort authenticator setup QR code">
+          <details>
+            <summary>Enter the key manually</summary>
+            <p>Use a time-based account. Keep this key private.</p>
+            <code id="setup-key"></code>
+          </details>
           <label>Six-digit code<input inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label>
           <button class="action">Verify and sign out all devices</button>
         </form>

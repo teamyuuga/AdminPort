@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -10,9 +11,12 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"image/png"
+	"net/url"
 	"os"
 	"time"
 
+	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/hotp"
 	"github.com/teamyuuga/AdminPort/internal/database/generated"
 )
@@ -62,6 +66,26 @@ func stepFor(secret string, code string, now time.Time, last int64) int64 {
 type Enrollment struct {
 	Secret string `json:"secret"`
 	Ticket string `json:"ticket"`
+	QRPNG  []byte `json:"qr_png"`
+}
+
+func enrollmentQR(email, secret string) ([]byte, error) {
+	const issuer = "AdminPort"
+	uri := url.URL{Scheme: "otpauth", Host: "totp", Path: "/" + issuer + ":" + email}
+	uri.RawQuery = url.Values{"issuer": {issuer}, "secret": {secret}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}.Encode()
+	key, err := otp.NewKeyFromURL(uri.String())
+	if err != nil {
+		return nil, err
+	}
+	image, err := key.Image(240, 240)
+	if err != nil {
+		return nil, err
+	}
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, image); err != nil {
+		return nil, err
+	}
+	return pngBytes.Bytes(), nil
 }
 
 type FactorStatus struct {
@@ -98,8 +122,13 @@ func (s *Sessions) BeginEnrollment(ctx context.Context, device string, password 
 	var pending [28]byte
 	binary.BigEndian.PutUint64(pending[:8], uint64(time.Now().Add(5*time.Minute).Unix()))
 	rand.Read(pending[8:])
+	secret := secretFormat.EncodeToString(pending[8:])
+	qr, err := enrollmentQR(account.Email, secret)
+	if err != nil {
+		return Enrollment{}, err
+	}
 	ticket := s.box.Seal(nil, nil, pending[:], []byte("enroll:"+device))
-	return Enrollment{secretFormat.EncodeToString(pending[8:]), base64.RawURLEncoding.EncodeToString(ticket)}, nil
+	return Enrollment{Secret: secret, Ticket: base64.RawURLEncoding.EncodeToString(ticket), QRPNG: qr}, nil
 }
 
 func (s *Sessions) ConfirmEnrollment(ctx context.Context, device, token, ticket, code string) ([]string, error) {
