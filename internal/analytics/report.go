@@ -84,6 +84,8 @@ func (c *Collector) Report(w http.ResponseWriter, r *http.Request) {
 	    SELECT dimension,label,count(*) AS n
 	    FROM analytics_sessions a CROSS JOIN LATERAL (VALUES
 	      ('referrer',coalesce(a.referrer_host,'Direct or unknown')),
+	      ('campaign',coalesce(a.campaign,'Unknown')),
+	      ('country',coalesce(a.country_code,'Unknown')),
 	      ('device',coalesce(a.device_class,'Unknown')),
 	      ('browser',coalesce(a.browser,'Unknown'))
 	    ) d(dimension,label)

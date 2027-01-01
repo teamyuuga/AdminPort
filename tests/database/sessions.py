@@ -180,7 +180,9 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
         proc = start()
         ready()
         for _ in range(40):
-            if sql("SELECT (SELECT count(*) FROM visitors) + (SELECT count(*) FROM analytics_sessions) + (SELECT count(*) FROM events)") == "0":
+            if sql("""SELECT (SELECT count(*) FROM visitors) + (SELECT count(*) FROM analytics_sessions)
+                      + (SELECT count(*) FROM events) + (SELECT count(*) FROM heatmap_daily)
+                      + (SELECT count(*) FROM diagnostics_daily)""") == "0":
                 break
             time.sleep(0.1)
         else:

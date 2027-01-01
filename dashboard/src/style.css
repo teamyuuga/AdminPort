@@ -70,6 +70,32 @@ main {
   border-radius: 16px;
   background: var(--panel);
 }
+.heatmap {
+  width: 100%;
+  table-layout: fixed;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.heatmap-cell {
+  border: 1px solid var(--line);
+  padding: 3px 0;
+  font-size: 0.7rem;
+}
+.heatmap-cell[data-level="1"] {
+  background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+}
+.heatmap-cell[data-level="2"] {
+  background: color-mix(in srgb, var(--accent) 24%, var(--panel));
+}
+.heatmap-cell[data-level="3"] {
+  background: color-mix(in srgb, var(--accent) 35%, var(--panel));
+}
+.heatmap-cell[data-level="4"] {
+  background: color-mix(in srgb, var(--accent) 46%, var(--panel));
+}
+.heatmap-cell[data-level="5"] {
+  background: color-mix(in srgb, var(--accent) 56%, var(--panel));
+}
 .badge {
   border-radius: 20px;
   background: var(--wash);

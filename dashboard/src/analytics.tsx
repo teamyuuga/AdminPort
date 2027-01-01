@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Journeys } from "./journeys";
+import { Diagnostics } from "./diagnostics";
 
 const reportSchema = z.object({
   totals: z.object({
@@ -28,6 +29,8 @@ const totals = {
 
 const dimensions = {
   referrer: "Referrers",
+  campaign: "Campaigns",
+  country: "Countries",
   device: "Devices",
   browser: "Browsers",
   interaction: "Project engagement",
@@ -168,6 +171,9 @@ export function Analytics({
                 </div>
               </>
             )
+          )}
+          {valid && (
+            <Diagnostics key={site} site={site} from={from} until={until} />
           )}
           {selectedSite?.origins[0] && (
             <Journeys key={site} site={site} origin={selectedSite.origins[0]} />
