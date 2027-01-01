@@ -10,3 +10,4 @@ GRANT INSERT ON audit_logs TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON visitors, analytics_sessions, events, withdrawn_visitors TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON traffic_registrations TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON observation_receipts, heatmap_daily, diagnostics_daily TO adminport;
+GRANT SELECT, INSERT, UPDATE, DELETE ON archived_daily_counts TO adminport;

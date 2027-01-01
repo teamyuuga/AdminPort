@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
 import json
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import socket
@@ -193,6 +194,12 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
         target = path + "/" + saved["id"]
         if json.loads(request(target, 200, user)[1]) != dict(fixture, id=saved["id"], tracking_mode="disabled"):
             raise RuntimeError("site settings lost on restart")
+        date = datetime.now(timezone.utc).date()
+        archived = f"/api/v1/admin/analytics?site={saved['id']}&from={date-timedelta(days=131)}&until={date-timedelta(days=128)}"
+        old = json.loads(request(archived, 200, user)[1])
+        assert old["includes_archived_counts"] and old["totals"] == {
+            "sessions": 1, "recognized": 0, "returning": 0, "unidentified": 0, "page_views": 1, "interactions": 0
+        }
         request(target, 204, user, "DELETE")
         print("Restart preserved site settings and logout.")
         from factors import check_factors

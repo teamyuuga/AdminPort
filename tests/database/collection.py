@@ -136,15 +136,15 @@ def seed_expired(site, sql):
         WITH old_visitor AS (
           INSERT INTO visitors(site_id, token_digest, consented_at, expires_at)
           VALUES('{site}', decode(repeat('01',32),'hex'),
-                 now()-interval '400 days',now()-interval '200 days')
+                 now()-interval '130 days',now()-interval '60 days')
           RETURNING id
         ), old_session AS (
           INSERT INTO analytics_sessions(site_id,visitor_id,visit_kind,started_at,last_active_at)
-          SELECT '{site}',id,'first',now()-interval '400 days',now()-interval '400 days'
+          SELECT '{site}',id,'first',now()-interval '130 days',now()-interval '130 days'
           FROM old_visitor RETURNING id
         )
         INSERT INTO events(site_id,event_id,session_id,occurred_at,name,page_path)
-        SELECT '{site}',gen_random_uuid(),id,now()-interval '400 days','page_view','/' FROM old_session;
+        SELECT '{site}',gen_random_uuid(),id,now()-interval '130 days','page_view','/' FROM old_session;
         INSERT INTO heatmap_daily(site_id,day,page_path,label,layout,kind,x,y,samples)
         VALUES('{site}',current_date-31,'/','projects','wide','click',1,1,5);
         INSERT INTO diagnostics_daily(site_id,day,metric,samples,total)

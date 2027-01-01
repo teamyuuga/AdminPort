@@ -45,10 +45,19 @@ func (c *Collector) purge(ctx context.Context) error {
 		    ORDER BY expires_at LIMIT 250 FOR UPDATE SKIP LOCKED
 		  ) DELETE FROM traffic_registrations d USING expired x WHERE (d.site_id,d.id)=(x.site_id,x.id)`,
 		`WITH expired AS (
-		    SELECT e.site_id,e.event_id FROM events e JOIN sites s ON s.id=e.site_id
+		    SELECT e.site_id,e.event_id,a.traffic_class FROM events e JOIN sites s ON s.id=e.site_id
+		    JOIN analytics_sessions a ON (e.site_id,e.session_id)=(a.site_id,a.id)
 		    WHERE e.occurred_at < now()-make_interval(days=>s.event_days)
 		    ORDER BY e.occurred_at LIMIT 250 FOR UPDATE OF e SKIP LOCKED
-		  ) DELETE FROM events e USING expired x WHERE (e.site_id,e.event_id)=(x.site_id,x.event_id)`,
+		  ), archived AS (
+		    DELETE FROM events e USING expired x WHERE (e.site_id,e.event_id)=(x.site_id,x.event_id)
+		    RETURNING e.site_id,(e.occurred_at AT TIME ZONE 'UTC')::date AS day,x.traffic_class,e.name
+		  ) INSERT INTO archived_daily_counts(site_id,day,traffic_class,page_views,interactions)
+		    SELECT site_id,day,traffic_class,count(*) FILTER(WHERE name='page_view'),count(*) FILTER(WHERE name='interaction')
+		    FROM archived WHERE day >= (now() AT TIME ZONE 'UTC')::date-365 GROUP BY site_id,day,traffic_class
+		    ON CONFLICT(site_id,day,traffic_class) DO UPDATE SET
+		      page_views=archived_daily_counts.page_views+EXCLUDED.page_views,
+		      interactions=archived_daily_counts.interactions+EXCLUDED.interactions`,
 		`WITH expired AS (
 		    SELECT v.site_id,v.id FROM visitors v JOIN sites s ON s.id=v.site_id
 		    WHERE v.expires_at <= now() OR v.consented_at < now()-make_interval(days=>s.visitor_days)
@@ -59,7 +68,22 @@ func (c *Collector) purge(ctx context.Context) error {
 		    WHERE a.started_at < now()-make_interval(days=>s.session_days)
 		    AND NOT EXISTS(SELECT 1 FROM events e WHERE (e.site_id,e.session_id)=(a.site_id,a.id))
 		    ORDER BY a.started_at LIMIT 250 FOR UPDATE OF a SKIP LOCKED
-		  ) DELETE FROM analytics_sessions a USING expired x WHERE (a.site_id,a.id)=(x.site_id,x.id)`,
+		  ), archived AS (
+		    DELETE FROM analytics_sessions a USING expired x WHERE (a.site_id,a.id)=(x.site_id,x.id)
+		    RETURNING a.site_id,(a.started_at AT TIME ZONE 'UTC')::date AS day,a.traffic_class,a.visit_kind
+		  ) INSERT INTO archived_daily_counts(site_id,day,traffic_class,sessions,returning_sessions,unidentified)
+		    SELECT site_id,day,traffic_class,count(*),count(*) FILTER(WHERE visit_kind='returning'),
+		      count(*) FILTER(WHERE visit_kind='unidentified')
+		    FROM archived WHERE day >= (now() AT TIME ZONE 'UTC')::date-365 GROUP BY site_id,day,traffic_class
+		    ON CONFLICT(site_id,day,traffic_class) DO UPDATE SET
+		      sessions=archived_daily_counts.sessions+EXCLUDED.sessions,
+		      returning_sessions=archived_daily_counts.returning_sessions+EXCLUDED.returning_sessions,
+		      unidentified=archived_daily_counts.unidentified+EXCLUDED.unidentified`,
+		`WITH expired AS (
+		    SELECT site_id,day,traffic_class FROM archived_daily_counts
+		    WHERE day < (now() AT TIME ZONE 'UTC')::date-365 ORDER BY day LIMIT 250 FOR UPDATE SKIP LOCKED
+		  ) DELETE FROM archived_daily_counts a USING expired x
+		  WHERE (a.site_id,a.day,a.traffic_class)=(x.site_id,x.day,x.traffic_class)`,
 		`WITH expired AS (
 		    SELECT site_id,token_digest FROM withdrawn_visitors WHERE expires_at <= now()
 		    ORDER BY expires_at LIMIT 250 FOR UPDATE SKIP LOCKED

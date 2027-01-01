@@ -13,6 +13,7 @@ const reportSchema = z.object({
     page_views: z.number(),
     interactions: z.number(),
   }),
+  includes_archived_counts: z.boolean(),
   breakdowns: z.array(
     z.object({ dimension: z.string(), label: z.string(), count: z.number() }),
   ),
@@ -142,6 +143,9 @@ export function Analytics({
                   Recognized browsers count only consented identities still
                   available within the selected period.
                 </p>
+                {data.includes_archived_counts && (
+                  <p className="text-sm">Totals include archived counts. Breakdowns and recognized browsers use retained records.</p>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2 mt-6">
                   {Object.entries(dimensions).map(([dimension, title]) => {
                     const rows = data.breakdowns.filter(

@@ -104,6 +104,10 @@ events **before** removing the visitor link. Once unlinked, lookup by the old
 token is intentionally unavailable.
 
 Purge in bounded per-site batches. Deleting a session cascades to events.
+Archive only daily totals by site and traffic class as raw rows expire.
+Retention moves counts and deletes their source rows atomically. Reports
+combine archived counts with remaining rows without deriving recognized
+browsers from archived data. Archived counts expire after 365 UTC days.
 Deleting a site removes all its visitors, origins, sessions and events.
 Reclassify owner or tester history only while records can still be matched.
 Recompute affected summaries while raw rows exist. Retain only genuinely

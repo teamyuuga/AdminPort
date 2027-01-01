@@ -43,8 +43,8 @@ both service units on a small host.
 For a platform migration, use the package from a successful main build.
 In a private staging directory extract the archive and copy
 `deploy/upgrade.sh`, `deploy/nginx.conf.in` and `deploy/update.py` from the
-same reviewed revision. Run `bash upgrade.sh admin.example.org 7` for
-migration 00007 with the documented Nginx setup. It pauses binary updates,
+same reviewed revision. Run `bash upgrade.sh admin.example.org 8` for
+migration 00008 with the documented Nginx setup. It pauses binary updates,
 checks the backup archive, runs owner migrations, reapplies the runtime
 grants and tests the public service before resuming the timer with the new
 platform fingerprint. Database changes in this path are additive. On failure
