@@ -123,6 +123,12 @@ anonymous aggregates after raw retention, suppressing small identifiable groups.
 embeds the SQL at build time. Run it from any directory. It takes no positional
 arguments after `migrate` and exposes no rollback command.
 
+Migration 00004 stores per-site retention settings. Visitor and event windows
+default to 180 days each (1–365). Sessions default to 365 days (1–730)
+and must cover the event window. The site, origins and audit entry change in
+one transaction. Automated expiry of analytics data is future work.
+
+For a complete executable, [build the dashboard](server.md) before Go.
 Build on a development machine with Go 1.26 or newer. Run the
 [disposable tests](../tests/database/README.md) first. On Windows add
 `.exe` to the output name.

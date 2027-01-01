@@ -1,10 +1,14 @@
 # Two-step verification and operator recovery
 
-Run migrations through 00003 before this build. Keep the web server behind
+Run migrations through 00004 before this build. Keep the web server behind
 the trusted HTTPS proxy. An administrator needs a configured login, an
 authenticator and a separate safe place to store recovery codes.
 
 ## Operator key
+
+Use Linux or WSL with a Linux filesystem for key-backed MFA. Native Windows
+file modes cannot establish the POSIX permissions this check requires.
+The Windows migration test alone does not verify MFA or terminal setup.
 
 Configure `ADMINPORT_MFA_KEY_FILE` with the path to a private regular file
 containing exactly 32 random bytes. A systemd credential readable by the

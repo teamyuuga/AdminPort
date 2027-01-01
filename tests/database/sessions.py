@@ -76,6 +76,10 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
             raise RuntimeError("login allows account enumeration")
         time.sleep(0.6)
         old = sign_in()
+        sql("REVOKE UPDATE ON admin_sessions FROM ap_runtime;")
+        request(base, 503, old)
+        sql("GRANT UPDATE ON admin_sessions TO ap_runtime;")
+        request(base, 200, old)
         from sites import check_sites
         check_sites(request, old, sql)
         active = sign_in(old)

@@ -1,7 +1,19 @@
 # Native HTTP server
 
-Run `go build -mod=readonly -o adminport ./cmd/adminport` on a development
-machine. Production builds belong in GitHub Actions. Start the resulting
+Build from the repository root on a development machine with Node 24 and Go 1.26.
+
+```sh
+npm ci --prefix dashboard
+npm run build --prefix dashboard
+go build -mod=readonly -o adminport ./cmd/adminport
+```
+
+Vite emits exactly `index.html`, `app.css` and `app.js` in `web/ui/dist/`.
+Rebuild the Go executable after changing these embedded files. Skipping the
+frontend build on a clean checkout leaves the site manager unavailable.
+GitHub Actions builds a Linux amd64 executable and SHA256SUMS on pushes to
+main and retains the artifact for seven days. No Node runtime is needed on
+the VPS. This workflow does not install the executable. Start the resulting
 executable with `./adminport serve`. This preview requires no database,
 secrets or external files. The only accepted listen addresses are literal
 loopback IPs with a nonzero port. Set `ADMINPORT_LISTEN` to change the default
@@ -13,16 +25,28 @@ loopback IPs with a nonzero port. Set `ADMINPORT_LISTEN` to change the default
 | /login | Sign-in when configured, otherwise an availability notice |
 | /health | Process liveness only. Never reports a database or user state. |
 | /dashboard and descendants | Server session required. Redirect unauthenticated visitors to /login. |
+| /dashboard/sites | React site manager. Its JS and CSS also require a session. |
 | /api/v1/admin and descendants | Require a valid session and return JSON errors |
 
 See the [API contract](api/v1/openapi.yaml). The preview needs both
 `ADMINPORT_ORIGIN` and `ADMINPORT_DATABASE_URL` unset. For authenticated
-operation run migrations through 00003 and [initialize the administrator](database.md#administrator-setup)
+operation run migrations through 00004 and [initialize the administrator](database.md#administrator-setup)
 first. Set both values on the service. Use a dedicated runtime database role
-with access to the administrator record, session management and audit inserts.
+with access to the administrator record, session management, recovery codes,
+sites, site origins and audit inserts. See the restricted grants in
+[the installation fixture](../tests/database/initialization.py).
 Use the exact external HTTPS origin, such as `https://admin.example.invalid`,
 in lower case without a path, trailing slash or default port. Forward the
 same Host header. Serve the login page only through the trusted TLS endpoint.
+
+## Sites
+
+From the devices page, select Sites and add a name and 1–20 unique HTTPS
+origins. Use ASCII DNS names without paths, wildcards, query strings or
+fragments. An explicit port 443 and a trailing slash are normalized away.
+New sites always start disabled. Edit a site to change its policy. These
+settings are stored for future collection. This build collects no visits.
+Deletion permanently removes the site and its dependent data.
 
 ## Sign-in and revocation
 

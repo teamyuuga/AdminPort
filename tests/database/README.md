@@ -51,7 +51,12 @@ support. It provisions a second database inside the disposable cluster for
 The test checks hidden entry, password mismatch, rejection of piped input,
 redacted authentication failure, rollback on a failed audit insert, a single
 successful account, a matching audit event and rejection of a repeat attempt.
-The Windows harness skips only this POSIX terminal suite. Linux CI runs it.
+On Windows the runner skips terminal setup and the server, browser and MFA
+tests that depend on it. Linux CI runs them with a restricted database role
+for the service and a separate owner connection for operator commands.
+The suite revokes and restores session update access to test service errors.
+Two synthetic sites exercise exact origins, policy isolation, disabled
+defaults, deletion and rollback when an audit insert fails.
 
 The SQL harness also applies, reverses and reapplies each subsequent migration.
 The POSIX suite starts the server on an ephemeral loopback port with the
@@ -60,5 +65,7 @@ rejection, token replacement, session expiry, device limits and revocation.
 It creates a temporary MFA key and exercises enrollment, time-step replay,
 concurrent one-time code use and all three operator recovery commands.
 In CI, `TEST_BROWSER=1` adds a Chrome test through a temporary loopback
-HTTPS proxy. It needs OpenSSL, Node and playwright-core on NODE_PATH.
+HTTPS proxy. Build the dashboard before starting the runner as described in
+[the server guide](../../docs/server.md). Chrome creates, edits and deletes
+a site at phone and desktop widths. It needs OpenSSL, Node and playwright-core on NODE_PATH.
 The self-signed certificate is scoped to the disposable test directory.

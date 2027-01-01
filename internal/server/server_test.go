@@ -11,6 +11,21 @@ import (
 	"time"
 )
 
+func TestRequestDeadline(t *testing.T) {
+	for _, limit := range []time.Duration{time.Second, time.Minute} {
+		ctx, cancel := context.WithTimeout(t.Context(), limit)
+		parent, _ := ctx.Deadline()
+		req := httptest.NewRequestWithContext(ctx, "GET", "/", nil)
+		protect(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			deadline, ok := r.Context().Deadline()
+			if !ok || deadline.After(parent) || time.Until(deadline) > 8*time.Second || r.Context().Err() != nil {
+				t.Error("expected live request bounded by parent and service deadlines")
+			}
+		})).ServeHTTP(httptest.NewRecorder(), req)
+		cancel()
+	}
+}
+
 func TestPublicSurface(t *testing.T) {
 	handler := routes(nil)
 	for path, marker := range map[string]string{
