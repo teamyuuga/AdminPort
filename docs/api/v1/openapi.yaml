@@ -62,6 +62,57 @@ components:
                 expires_at: {type: string, format: date-time}
                 current: {type: boolean}
 paths:
+  /api/v1/collect:
+    parameters:
+      - in: query
+        name: site
+        required: true
+        schema: {type: string, format: uuid}
+      - in: header
+        name: Origin
+        required: true
+        schema: {type: string}
+        description: Exact HTTPS origin registered for this site
+    get:
+      operationId: getCollectionPolicy
+      responses:
+        '200': {description: JSON object containing mode}
+        '403': {description: Origin or site not allowed}
+    post:
+      operationId: collectEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                session: {type: string, format: uuid}
+                visitor: {type: string, format: uuid}
+                consent: {type: boolean}
+                withdraw: {type: boolean}
+                referrer: {type: string, description: Hostname only}
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, name, path, at]
+                    properties:
+                      id: {type: string, format: uuid}
+                      name: {enum: [page_view, interaction]}
+                      path: {type: string, description: Integrator-defined static route label}
+                      label: {type: string, description: Required for an interaction}
+                      at: {type: string, format: date-time}
+      responses:
+        '204': {description: Batch accepted or already stored}
+        '400': {description: Invalid batch or timestamps}
+        '403': {description: Collection disallowed for the site, origin or consent state}
+        '409': {description: Session or visitor expired}
+        '429': {description: Try again later}
   /api/v1/admin/sites:
     get:
       operationId: listSites

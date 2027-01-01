@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/teamyuuga/AdminPort/internal/analytics"
 	"github.com/teamyuuga/AdminPort/internal/auth"
 	"github.com/teamyuuga/AdminPort/web"
 )
@@ -15,9 +16,10 @@ import (
 const cookieName = "__Host-adminport"
 
 type accessControl struct {
-	origin   string
-	sessions *auth.Sessions
-	sites    http.Handler
+	origin    string
+	sessions  *auth.Sessions
+	sites     http.Handler
+	collector *analytics.Collector
 }
 
 func validOrigin(origin string) bool {

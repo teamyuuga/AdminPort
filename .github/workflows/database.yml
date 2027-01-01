@@ -67,6 +67,7 @@ jobs:
       - name: Verify native service unit against a temporary executable
         run: |
           python3 tests/update_test.py
+          node tests/browser/tracker.cjs
           bash -n deploy/route.sh
           bash -n deploy/enable-updates.sh
           systemd-analyze verify deploy/adminport-update.service deploy/adminport-update.timer
