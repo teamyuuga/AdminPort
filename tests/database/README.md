@@ -69,3 +69,13 @@ HTTPS proxy. Build the dashboard before starting the runner as described in
 [the server guide](../../docs/server.md). Chrome creates, edits and deletes
 a site at phone and desktop widths. It needs OpenSSL, Node and playwright-core on NODE_PATH.
 The self-signed certificate is scoped to the disposable test directory.
+
+The runner checks site persistence and logout across a process restart.
+It verifies expected audit outcomes and scans full audit records for the
+synthetic credentials, session values, MFA secret, ticket and recovery codes.
+On Linux it prints [service memory measurements](../../docs/install.md).
+
+The packaged installer test in native.py is for a disposable GitHub-hosted
+Ubuntu VM only. It uses the job's new PostgreSQL cluster and installs system
+accounts and a service on that ephemeral VM. Do not run it on a workstation
+or existing server.

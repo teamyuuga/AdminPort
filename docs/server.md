@@ -13,7 +13,8 @@ Rebuild the Go executable after changing these embedded files. Skipping the
 frontend build on a clean checkout leaves the site manager unavailable.
 GitHub Actions builds a Linux amd64 executable and SHA256SUMS on pushes to
 main and retains the artifact for seven days. No Node runtime is needed on
-the VPS. This workflow does not install the executable. Start the resulting
+the VPS. The workflow packages a [first-install script and systemd unit](install.md)
+for a separate installation step on the target host. Start the resulting
 executable with `./adminport serve`. This preview requires no database,
 secrets or external files. The only accepted listen addresses are literal
 loopback IPs with a nonzero port. Set `ADMINPORT_LISTEN` to change the default
@@ -34,7 +35,7 @@ operation run migrations through 00004 and [initialize the administrator](databa
 first. Set both values on the service. Use a dedicated runtime database role
 with access to the administrator record, session management, recovery codes,
 sites, site origins and audit inserts. See the restricted grants in
-[the installation fixture](../tests/database/initialization.py).
+[the runtime SQL](../deploy/runtime.sql).
 Use the exact external HTTPS origin, such as `https://admin.example.invalid`,
 in lower case without a path, trailing slash or default port. Forward the
 same Host header. Serve the login page only through the trusted TLS endpoint.

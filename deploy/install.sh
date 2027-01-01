@@ -38,16 +38,19 @@ CREATE ROLE adminport_owner LOGIN;
 CREATE ROLE adminport LOGIN;
 CREATE DATABASE adminport OWNER adminport_owner;
 SQL
-dsn='postgres:///adminport?host=/var/run/postgresql&sslmode=disable'
-owner() { sudo -u adminport_owner env ADMINPORT_DATABASE_URL="$dsn" /usr/local/bin/adminport "$@"; }
+dsn='postgres://adminport@localhost/adminport?host=/var/run/postgresql&sslmode=disable'
+owner() { sudo -u adminport_owner env ADMINPORT_DATABASE_URL="${dsn/adminport@/adminport_owner@}" /usr/local/bin/adminport "$@"; }
 owner migrate
 sudo -u adminport_owner psql -X -1 -v ON_ERROR_STOP=1 -d adminport < "$bundle/runtime.sql"
-sudo install -d -m 0700 /etc/adminport
+sudo install -d -o root -g adminport -m 0710 /etc/adminport
 sudo python3 -c 'import os,secrets
 with os.fdopen(os.open("/etc/adminport/mfa.key",os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb") as f:
     f.write(secrets.token_bytes(32))'
+sudo chmod 0400 /etc/adminport/mfa.key
+sudo chown adminport:adminport /etc/adminport/mfa.key
+sudo install -m 0600 /dev/null /etc/adminport/service.env
 printf 'ADMINPORT_DATABASE_URL=%s\nADMINPORT_ORIGIN=%s\nADMINPORT_LISTEN=127.0.0.1:8040\n' "$dsn" "$origin" |
-    sudo install -m 0600 /dev/stdin /etc/adminport/service.env
+    sudo tee /etc/adminport/service.env >/dev/null
 owner init
 sudo systemctl daemon-reload
 sudo systemctl enable --now adminport.service
