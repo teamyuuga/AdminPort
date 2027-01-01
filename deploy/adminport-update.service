@@ -1,0 +1,18 @@
+[Unit]
+Description=Apply verified AdminPort binary updates
+After=network-online.target adminport.service
+ConditionPathExists=/usr/local/bin/adminport
+
+[Service]
+Type=oneshot
+StateDirectory=adminport-update
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/adminport-update.py
+ProtectSystem=strict
+ReadWritePaths=/usr/local/bin
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+MemoryMax=192M
+TimeoutStartSec=240
+UMask=0077

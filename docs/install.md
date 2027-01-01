@@ -2,7 +2,8 @@
 
 This milestone covers a public landing page, a single administrator, device
 management, optional MFA and per-site settings. Collection, visitor counts,
-scheduled retention and automatic production upgrades are pending.
+and scheduled retention are pending. See [optional binary updates and
+HTTPS routing](updates.md) for existing v0.1.0 installations.
 
 ## Before installation
 

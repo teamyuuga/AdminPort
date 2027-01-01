@@ -18,7 +18,7 @@ serves embedded pages with System, Dark and Light themes. Configured
 installations support password sign-in, [optional TOTP and recovery](docs/recovery.md)
 and device revocation. The [React site manager](docs/server.md#sites)
 stores origins and privacy settings. Tracking starts disabled. The collector
-and production deployment are still pending.
+is still pending. [Native binary updates](docs/updates.md) are opt-in.
 
 See [native installation and memory measurements](docs/install.md) for
 the Linux package, service limits, audit checks and known limitations.

@@ -66,6 +66,10 @@ jobs:
       - run: go test -race ./...
       - name: Verify native service unit against a temporary executable
         run: |
+          python3 tests/update_test.py
+          bash -n deploy/route.sh
+          bash -n deploy/enable-updates.sh
+          systemd-analyze verify deploy/adminport-update.service deploy/adminport-update.timer
           go build -mod=readonly -o "$RUNNER_TEMP/adminport" ./cmd/adminport
           sed "s|/usr/local/bin/adminport|$RUNNER_TEMP/adminport|" deploy/adminport.service > "$RUNNER_TEMP/adminport.service"
           systemd-analyze verify "$RUNNER_TEMP/adminport.service"
@@ -89,10 +93,11 @@ jobs:
           trap - EXIT
       - name: Build Linux candidate and verify the native installer on this disposable VM
         run: |
+          cat migrations/*.sql deploy/runtime.sql deploy/adminport.service | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/platform.sha256"
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/adminport-linux-amd64" ./cmd/adminport
           cp deploy/{install.sh,adminport.service,runtime.sql} "$RUNNER_TEMP/"
           cd "$RUNNER_TEMP"
-          sha256sum adminport-linux-amd64 install.sh adminport.service runtime.sql > SHA256SUMS
+          sha256sum adminport-linux-amd64 install.sh adminport.service runtime.sql platform.sha256 > SHA256SUMS
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test ! -e /var/run/postgresql/.s.PGSQL.5432
           cluster=$(sudo -u postgres mktemp -d)
@@ -115,6 +120,7 @@ jobs:
             ${{ runner.temp }}/install.sh
             ${{ runner.temp }}/adminport.service
             ${{ runner.temp }}/runtime.sql
+            ${{ runner.temp }}/platform.sha256
             ${{ runner.temp }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
@@ -124,3 +130,37 @@ jobs:
           git diff --exit-code -- go.mod go.sum internal/database/generated
           gofmt -d cmd internal migrations
           test -z "$(gofmt -l cmd internal migrations)"
+
+  publish:
+    needs: [foundation, runner]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'teamyuuga/AdminPort'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    concurrency: adminport-native-publish
+    steps:
+      - name: Publish the tested archive for read-only VPS retrieval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          artifact=$(gh api "$repo/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name=="adminport-linux-amd64") | .id')
+          [[ "$artifact" =~ ^[0-9]+$ ]]
+          gh api "$repo/actions/artifacts/$artifact/zip" > bundle.zip
+          digest=$(gh api "$repo/actions/artifacts/$artifact" --jq .digest)
+          test "sha256:$(sha256sum bundle.zip | cut -d' ' -f1)" = "$digest"
+          branch=deploy-linux-amd64
+          git init -b "$branch"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          if git ls-remote --exit-code origin "refs/heads/$branch"; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git reset --soft FETCH_HEAD
+          fi
+          git add bundle.zip
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit --allow-empty -m "Build $GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:$branch"
