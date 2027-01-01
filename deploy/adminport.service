@@ -1,0 +1,31 @@
+[Unit]
+Description=AdminPort
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=adminport
+Group=adminport
+EnvironmentFile=/etc/adminport/service.env
+Environment=ADMINPORT_MFA_KEY_FILE=/etc/adminport/mfa.key
+Environment=GOMEMLIMIT=96MiB
+Environment=GOMAXPROCS=2
+ExecStart=/usr/local/bin/adminport serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+MemoryHigh=192M
+MemoryMax=256M
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,7 @@
 """Exercise the real CLI only from check.py's isolated POSIX cluster."""
 from concurrent.futures import ThreadPoolExecutor
 import os
+from pathlib import Path
 import pty
 import secrets
 import select
@@ -17,7 +18,7 @@ def check_init(app, cwd, env, url, psql, port, db_password):
     def sql(statement):
         result = subprocess.run(
             [psql, "-X", "-w", "-At", "-v", "ON_ERROR_STOP=1",
-             "-h", "127.0.0.1", "-p", port, "-U", "ap_test", "-d", "init_test"],
+             "-h", "127.0.0.1", "-p", port, "-U", "ap_test", "-d", "adminport"],
             input=statement, text=True, capture_output=True, check=True,
             env={**env, "PGPASSWORD": db_password},
         )
@@ -120,14 +121,10 @@ def check_init(app, cwd, env, url, psql, port, db_password):
     def reset_password():
         attempt(email, {b"all sessions revoked": 0}, reset=True)
     runtime_password = secrets.token_hex(24)
-    sql(f"""
-        CREATE ROLE ap_runtime LOGIN PASSWORD '{runtime_password}';
-        GRANT SELECT, UPDATE(totp_ciphertext,totp_last_step) ON administrators TO ap_runtime;
-        GRANT SELECT, INSERT, UPDATE ON admin_sessions TO ap_runtime;
-        GRANT SELECT, INSERT, UPDATE, DELETE ON recovery_codes, sites, site_origins TO ap_runtime;
-        GRANT INSERT ON audit_logs TO ap_runtime;
-    """)
-    runtime = url.replace(f"ap_test:{db_password}@", f"ap_runtime:{runtime_password}@")
+    sql(f"CREATE ROLE adminport LOGIN PASSWORD '{runtime_password}';")
+    grants = Path(__file__).resolve().parents[2] / "deploy" / "runtime.sql"
+    sql(grants.read_text(encoding="utf8"))
+    runtime = url.replace(f"ap_test:{db_password}@", f"adminport:{runtime_password}@")
     if runtime == url:
         raise RuntimeError("runtime role not configured")
     check_sessions(app, cwd, {**env, "ADMINPORT_DATABASE_URL": runtime},

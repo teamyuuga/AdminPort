@@ -7,7 +7,7 @@ for multiple sites managed by a single administrator.
 
 ## Start here
 
-**Current milestone — [v0.1.0 · Foundation and authentication](https://github.com/teamyuuga/AdminPort/milestone/1).**
+**[v0.1.0 · Foundation and authentication](https://github.com/teamyuuga/AdminPort/milestone/1).**
 The [PostgreSQL schema](migrations/00001_foundation.sql) and
 [isolated SQL checks](tests/database/README.md) are in place. The
 [migration command](docs/database.md#migration-command) passed standalone
@@ -20,9 +20,12 @@ and device revocation. The [React site manager](docs/server.md#sites)
 stores origins and privacy settings. Tracking starts disabled. The collector
 and production deployment are still pending.
 
-**Next step — [#7 · Verify the first installation and audit trail](https://github.com/teamyuuga/AdminPort/issues/7).**
-Test a clean native installation through restart, review audit redaction and
-publish reproducible setup steps and memory measurements before v0.1.0.
+See [native installation and memory measurements](docs/install.md) for
+the Linux package, service limits, audit checks and known limitations.
+
+**Next milestone — [v0.2.0](https://github.com/teamyuuga/AdminPort/milestone/2) · [#8 · Consent-aware tracking and idempotent ingestion](https://github.com/teamyuuga/AdminPort/issues/8).**
+Keep tracking disabled by default. Verify consent, isolation and retries
+on disposable data before enabling collection on any live site.
 
 | Question | Where to look |
 | --- | --- |

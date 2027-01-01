@@ -15,7 +15,7 @@ def authenticator(secret, step):
     return f"{value % 1000000:06d}"
 
 
-def check_factors(app, cwd, env, request, sign_in, account, sql, reset_password, operator_url):
+def check_factors(app, cwd, env, request, sign_in, account, sql, reset_password, operator_url, secrets):
     def operator(command, allow=True):
         settings = env.copy()
         if allow:
@@ -87,7 +87,5 @@ def check_factors(app, cwd, env, request, sign_in, account, sql, reset_password,
     request(login, 401, method="POST", data=account)
     time.sleep(0.4)
     request(login, 204, method="POST", data={**account, "password": account["password"] + "-changed"})
-    audit = sql("SELECT action FROM audit_logs;")
-    if any(value in audit for value in [secret, *codes, active, account["password"]]):
-        raise RuntimeError("secrets in audit data")
+    secrets.update(value.encode() for value in [secret, start["ticket"], *codes, operator_url])
     print("MFA enrollment, challenges, replay prevention, recovery and operator commands passed.")

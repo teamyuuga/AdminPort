@@ -21,13 +21,35 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
     email = sql("SELECT email FROM administrators;")
     account = {"email": email, "password": password.decode()}
     name = "__Host-adminport"
-    settings = {**env, "ADMINPORT_ORIGIN": origin, "ADMINPORT_LISTEN": f"127.0.0.1:{port}"}
+    settings = {**env, "GOMEMLIMIT": "96MiB", "GOMAXPROCS": "2",
+                "ADMINPORT_ORIGIN": origin, "ADMINPORT_LISTEN": f"127.0.0.1:{port}"}
     key = cwd / "factor.key"
     key.write_bytes(os.urandom(32))
     key.chmod(0o600)
     settings["ADMINPORT_MFA_KEY_FILE"] = str(key)
-    proc = subprocess.Popen([app, "serve"], cwd=cwd, env=settings,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    secrets = {password, email.encode(), env["ADMINPORT_DATABASE_URL"].encode(),
+               b"__Host-adminport", key.read_bytes()}
+
+    def start():
+        return subprocess.Popen([app, "serve"], cwd=cwd, env=settings,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def stop(process):
+        process.terminate()
+        try:
+            out, err = process.communicate(timeout=15)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise
+        if process.returncode != 0 or any(secret in out + err for secret in secrets):
+            raise RuntimeError("server shutdown or redaction failed")
+
+    def memory(label, field):
+        status = Path(f"/proc/{proc.pid}/status")
+        if status.exists():
+            line = next(row for row in status.read_text().splitlines() if row.startswith(field + ":"))
+            print(f"AdminPort memory ({label}): {line.split()[1]} KiB", flush=True)
 
     def request(path, expected, token="", method="GET", data=None, change=None):
         headers = {"Host": host, "Content-Type": "application/json",
@@ -43,7 +65,12 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
             result = response.read()
             if response.status != expected:
                 raise RuntimeError(f"{method} {path.split('/')[-1]} expected {expected}, got {response.status}")
-            return response.getheader("Set-Cookie"), result
+            cookie = response.getheader("Set-Cookie")
+            if cookie:
+                value = SimpleCookie(cookie)[name].value
+                if value:
+                    secrets.add(value.encode())
+            return cookie, result
         finally:
             conn.close()
 
@@ -55,13 +82,19 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
             raise RuntimeError("incorrect session cookie")
         return item.value
 
-    try:
+    def ready():
         for _ in range(100):
             try:
                 request("/health", 200)
-                break
+                return
             except ConnectionRefusedError:
                 time.sleep(0.05)
+        raise RuntimeError("service failed to start")
+
+    proc = start()
+    try:
+        ready()
+        memory("startup RSS", "VmRSS")
         request("/login", 200)
         for change in [{"Origin": "https://sibling.example.invalid"}, {"Origin": ""},
                        {"X-AdminPort-Request": ""}, {"Host": "other.example.invalid"},
@@ -76,9 +109,9 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
             raise RuntimeError("login allows account enumeration")
         time.sleep(0.6)
         old = sign_in()
-        sql("REVOKE UPDATE ON admin_sessions FROM ap_runtime;")
+        sql("REVOKE UPDATE ON admin_sessions FROM adminport;")
         request(base, 503, old)
-        sql("GRANT UPDATE ON admin_sessions TO ap_runtime;")
+        sql("GRANT UPDATE ON admin_sessions TO adminport;")
         request(base, 200, old)
         from sites import check_sites
         check_sites(request, old, sql)
@@ -133,11 +166,40 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
                            env={**env, "AP_TEST_EMAIL": email, "AP_TEST_PORT": str(port),
                                 "AP_TEST_PASSWORD": password.decode()})
             print("HTTPS browser sign-in and logout passed.")
+        path = "/api/v1/admin/sites"
+        fixture = dict(name="Restart", origins=["https://restart.example"],
+                       visitor_days=60, event_days=90, session_days=120)
+        user = sign_in()
+        saved = json.loads(request(path, 201, user, "POST", fixture)[1])
+        request(base + "/current", 204, user, "DELETE")
+        memory("peak through concurrent logins and site management", "VmHWM")
+        stop(proc)
+        proc = start()
+        ready()
+        request(base, 401, user)
+        user = sign_in()
+        target = path + "/" + saved["id"]
+        if json.loads(request(target, 200, user)[1]) != dict(fixture, id=saved["id"], tracking_mode="disabled"):
+            raise RuntimeError("site settings lost on restart")
+        request(target, 204, user, "DELETE")
+        print("Restart preserved site settings and logout.")
         from factors import check_factors
-        check_factors(app, cwd, env, request, sign_in, account, sql, reset_password, operator_url)
+        check_factors(app, cwd, env, request, sign_in, account, sql, reset_password, operator_url, secrets)
+        memory("peak after restart through MFA and recovery", "VmHWM")
+        required = {"admin.init", "login", "session.revoked", "session.revoked_all",
+                    "session.evicted", "site.create", "site.update", "site.delete",
+                    "mfa.begin", "mfa.enroll", "mfa.challenge", "mfa.recovery",
+                    "operator.reset-password", "operator.reset-mfa", "operator.revoke-sessions"}
+        success = set(sql("SELECT DISTINCT action FROM audit_logs WHERE succeeded").splitlines())
+        failures = set(sql("SELECT DISTINCT action FROM audit_logs WHERE NOT succeeded").splitlines())
+        if success != required or failures != {"login", "mfa.challenge", "mfa.enroll"}:
+            raise RuntimeError("unexpected or missing audit events")
+        audit = sql("SELECT row_to_json(a) FROM audit_logs a").encode()
+        if any(secret in audit for secret in secrets):
+            raise RuntimeError("sensitive data in audit records")
+        print("Audit outcomes and full-row redaction passed.")
     finally:
-        proc.terminate()
-        out, err = proc.communicate(timeout=15)
-        if proc.returncode != 0 or any(secret in out + err for secret in (
-                password, email.encode(), env["ADMINPORT_DATABASE_URL"].encode(), b"__Host-adminport")):
-            raise RuntimeError("server shutdown or redaction failed")
+        if proc.poll() is None:
+            stop(proc)
+        elif proc.returncode:
+            raise RuntimeError("service exited unexpectedly")
