@@ -44,6 +44,10 @@ func Serve(ctx context.Context, address string) error {
 		defer stopRetention()
 		go collector.Retain(retention)
 		access = &accessControl{origin: origin, sessions: auth.NewSessions(db), sites: sites.Routes(db), collector: collector}
+		access.counterSite = os.Getenv("ADMINPORT_PUBLIC_COUNTER_SITE")
+		if access.counterSite != "" && !analytics.ValidSiteID(access.counterSite) {
+			return errors.New("ADMINPORT_PUBLIC_COUNTER_SITE must be a site UUID")
+		}
 		if err := access.sessions.ConfigureMFA(os.Getenv("ADMINPORT_MFA_KEY_FILE")); err != nil {
 			return errors.New("cannot load private MFA key file")
 		}
@@ -130,6 +134,11 @@ func routes(access *accessControl) http.Handler {
 		r.Get("/api/v1/collect", access.collector.ServeHTTP)
 		r.Options("/api/v1/collect", access.collector.ServeHTTP)
 		r.Post("/api/v1/collect", access.collector.ServeHTTP)
+		if access.counterSite != "" {
+			r.Get("/api/v1/public/visitors", func(w http.ResponseWriter, r *http.Request) {
+				access.collector.Counter(w, r, access.counterSite)
+			})
+		}
 	}
 
 	r.Post("/api/v1/auth/login", access.login)

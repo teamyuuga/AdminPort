@@ -27,6 +27,7 @@ loopback IPs with a nonzero port. Set `ADMINPORT_LISTEN` to change the default
 | /health | Process liveness only. Never reports a database or user state. |
 | /dashboard and descendants | Server session required. Redirect unauthenticated visitors to /login. |
 | /dashboard/sites | React site manager. Its JS and CSS also require a session. |
+| /dashboard/analytics | Private site reports and CSV export. |
 | /api/v1/admin and descendants | Require a valid session and return JSON errors |
 
 See the [API contract](api/v1/openapi.yaml). The preview needs both

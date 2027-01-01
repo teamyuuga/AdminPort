@@ -15,6 +15,7 @@ import {
 import { Plus, Globe2, Search, ArrowUpRight, X, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { Button } from "./ui";
+import { Analytics } from "./analytics";
 import "./style.css";
 
 const modes = {
@@ -225,6 +226,14 @@ function App() {
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
+  if (location.pathname === "/dashboard/analytics") {
+    if (sites.isPending) return <main role="status">Loading sites…</main>;
+    if (sites.isError)
+      return (
+        <main role="alert">Could not load sites. Refresh to try again.</main>
+      );
+    return <Analytics sites={sites.data} />;
+  }
   const rows = table
     .getRowModel()
     .rows.filter(({ original: s }) =>
