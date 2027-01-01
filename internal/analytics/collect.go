@@ -24,6 +24,7 @@ var (
 	host       = regexp.MustCompile("^[a-z0-9-]+([.][a-z0-9-]+)+$")
 	errPolicy  = errors.New("tracking disabled or consent missing")
 	errSession = errors.New("session expired")
+	errVisitor = errors.New("visitor expired")
 )
 
 type Collector struct {
@@ -50,11 +51,23 @@ type batch struct {
 	Withdraw bool    `json:"withdraw,omitempty"`
 	Referrer string  `json:"referrer,omitempty"`
 	Events   []event `json:"events,omitempty"`
+	Invite   string  `json:"invite,omitempty"`
+	Device   string  `json:"device,omitempty"`
 }
 
 func (b batch) valid(now time.Time) bool {
+	if b.Device != "" {
+		if _, ok := trafficDigest(b.Device); !ok {
+			return false
+		}
+	}
+	if b.Invite != "" {
+		_, ok := trafficDigest(b.Invite)
+		return ok && b.Device != "" && b.Device != b.Invite && b.Session == "" &&
+			b.Visitor == "" && !b.Consent && !b.Withdraw && b.Referrer == "" && len(b.Events) == 0
+	}
 	if b.Withdraw {
-		return uuid.MatchString(b.Visitor) && b.Session == "" && !b.Consent && b.Referrer == "" && len(b.Events) == 0
+		return uuid.MatchString(b.Visitor) && b.Device == "" && b.Session == "" && !b.Consent && b.Referrer == "" && len(b.Events) == 0
 	}
 	if !uuid.MatchString(b.Session) || (b.Visitor != "" && (!b.Consent || !uuid.MatchString(b.Visitor))) ||
 		len(b.Events) < 1 || len(b.Events) > maxEvents || (b.Referrer != "" && (len(b.Referrer) > 253 || !host.MatchString(b.Referrer))) {
@@ -146,6 +159,8 @@ func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 	case errors.Is(err, errSession):
 		w.WriteHeader(http.StatusConflict)
+	case errors.Is(err, errVisitor):
+		w.WriteHeader(http.StatusGone)
 	case err != nil:
 		w.WriteHeader(http.StatusServiceUnavailable)
 	default:
@@ -169,6 +184,34 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 	}
 	if err != nil {
 		return err
+	}
+	if b.Invite != "" {
+		invite, _ := trafficDigest(b.Invite)
+		device, _ := trafficDigest(b.Device)
+		result, err := tx.ExecContext(ctx, `UPDATE traffic_registrations
+		  SET token_digest=$3, claimed_at=now(), expires_at=now()+interval '365 days'
+		  WHERE site_id=$1 AND token_digest=$2 AND revoked_at IS NULL AND claimed_at IS NULL AND expires_at>now()`,
+			site, invite, device)
+		if err != nil {
+			return err
+		}
+		changed, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if changed == 0 {
+			var recognized bool
+			err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM traffic_registrations
+			  WHERE site_id=$1 AND token_digest=$2 AND revoked_at IS NULL AND claimed_at IS NOT NULL AND expires_at>now())`,
+				site, device).Scan(&recognized)
+			if err != nil {
+				return err
+			}
+			if !recognized {
+				return errPolicy
+			}
+		}
+		return tx.Commit()
 	}
 	digest := sha256.Sum256([]byte(b.Visitor))
 	if b.Withdraw {
@@ -230,7 +273,7 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 		  ON CONFLICT (site_id,token_digest) DO UPDATE SET token_digest=EXCLUDED.token_digest
 		  WHERE visitors.expires_at > $3 RETURNING id::text`, site, digest[:], now, now.AddDate(0, 0, days)).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
-			return errSession
+			return errVisitor
 		}
 		if err != nil {
 			return err
@@ -244,6 +287,18 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 		}
 	}
 	device, browser, traffic := clientClass(agent)
+	if b.Device != "" {
+		digest, _ := trafficDigest(b.Device)
+		var registered string
+		err := tx.QueryRowContext(ctx, `SELECT kind FROM traffic_registrations
+		  WHERE site_id=$1 AND token_digest=$2 AND revoked_at IS NULL AND claimed_at IS NOT NULL AND expires_at>now()`,
+			site, digest).Scan(&registered)
+		if err == nil {
+			traffic = registered
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO analytics_sessions
 	  (site_id,id,visitor_id,visit_kind,started_at,last_active_at,collection_origin,referrer_host,device_class,browser,traffic_class)
 	  VALUES($1,$2,$3,$4,$5,$5,$6,NULLIF($7,''),$8,$9,$10)
@@ -254,9 +309,9 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 	var active bool
 	err = tx.QueryRowContext(ctx, `SELECT closed_at IS NULL AND last_active_at >= $5
 	  AND collection_origin=$3 AND visitor_id IS NOT DISTINCT FROM $4::uuid
-	    AND ($4::uuid IS NOT NULL OR visit_kind='unidentified')
+	    AND ($4::uuid IS NOT NULL OR visit_kind='unidentified') AND traffic_class=$6
 	  FROM analytics_sessions WHERE site_id=$1 AND id=$2 FOR UPDATE`,
-		site, b.Session, origin, visitor, now.Add(-30*time.Minute)).Scan(&active)
+		site, b.Session, origin, visitor, now.Add(-30*time.Minute), traffic).Scan(&active)
 	if err != nil {
 		return err
 	}
@@ -285,6 +340,11 @@ func (c *Collector) write(ctx context.Context, site, origin string, b batch, now
 			  WHERE site_id=$1 AND id=$2`, site, b.Session, now); err != nil {
 				return err
 			}
+		}
+	}
+	if persistent && traffic == "external" {
+		if _, err := tx.ExecContext(ctx, "UPDATE sites SET collection_started_at=$2 WHERE id=$1 AND collection_started_at IS NULL", site, now); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()

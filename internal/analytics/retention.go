@@ -28,6 +28,10 @@ func (c *Collector) Retain(ctx context.Context) {
 func (c *Collector) purge(ctx context.Context) error {
 	for _, statement := range []string{
 		`WITH expired AS (
+		    SELECT site_id,id FROM traffic_registrations WHERE expires_at <= now()
+		    ORDER BY expires_at LIMIT 250 FOR UPDATE SKIP LOCKED
+		  ) DELETE FROM traffic_registrations d USING expired x WHERE (d.site_id,d.id)=(x.site_id,x.id)`,
+		`WITH expired AS (
 		    SELECT e.site_id,e.event_id FROM events e JOIN sites s ON s.id=e.site_id
 		    WHERE e.occurred_at < now()-make_interval(days=>s.event_days)
 		    ORDER BY e.occurred_at LIMIT 250 FOR UPDATE OF e SKIP LOCKED

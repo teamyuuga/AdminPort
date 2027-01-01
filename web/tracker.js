@@ -70,16 +70,20 @@
     const entries = queue.slice(0, 20);
     const batch = { session: entries[0].session, consent: persistent(), referrer: referrer() };
     if (visitor) batch.visitor = visitor;
+    const device = read("localStorage", "device");
+    if (device) batch.device = device;
     batch.events = entries.filter(entry => entry.session === batch.session).map(entry => entry.event);
     controller = new AbortController();
     try {
       const res = await post(batch, controller.signal);
       if (changes !== revision) return;
-      if (res.status === 409) {
+      if (res.status === 409 || res.status === 410) {
         active = null;
         save("sessionStorage", "session", null);
-        save("localStorage", "visitor", null);
-        visitor = null;
+        if (res.status === 410) {
+          save("localStorage", "visitor", null);
+          visitor = null;
+        }
         queue.length = 0;
         enabled = false;
         start();
@@ -155,6 +159,24 @@
   }
   window.AdminPort = Object.freeze({
     setConsent,
+    async registerDevice(invite) {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(invite)) return false;
+      const raw = crypto.getRandomValues(new Uint8Array(32));
+      const device = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      try {
+        const response = await post({ invite, device });
+        if (!response.ok) return false;
+        save("localStorage", "device", device);
+        active = null;
+        save("sessionStorage", "session", null);
+        return read("localStorage", "device") === device;
+      } catch { return false; }
+    },
+    forgetDevice() {
+      save("localStorage", "device", null);
+      save("sessionStorage", "session", null);
+      active = null;
+    },
     track(value) { if (label.test(value)) record("interaction", value); }
   });
   document.addEventListener("click", event => {
@@ -166,7 +188,9 @@
     if (event.key === prefix + "consent" && event.newValue === "denied") void setConsent(false);
   });
   if (read("localStorage", "withdraw")) void setConsent(false);
-  if (script.dataset.consent === "managed") consent = read("localStorage", "consent") === "allowed";
+  if (script.dataset.consent === "managed" && script.dataset.suspended !== "true") {
+    consent = read("localStorage", "consent") === "allowed";
+  }
   fetch(endpoint, options).then(response => response.ok ? response.json() : null).then(policy => {
     mode = policy?.mode || "disabled";
     ready = true;

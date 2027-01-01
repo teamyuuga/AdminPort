@@ -138,6 +138,13 @@ func routes(access *accessControl) http.Handler {
 			r.Get("/api/v1/public/visitors", func(w http.ResponseWriter, r *http.Request) {
 				access.collector.Counter(w, r, access.counterSite)
 			})
+			r.Get("/api/v1/public/sites/{site}/recognized-browsers", func(w http.ResponseWriter, r *http.Request) {
+				if chi.URLParam(r, "site") != access.counterSite {
+					http.NotFound(w, r)
+					return
+				}
+				access.collector.RecognizedBrowsers(w, r, access.counterSite)
+			})
 		}
 	}
 
