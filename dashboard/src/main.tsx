@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import "../../web/theme.js";
+import { useState, useRef, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   QueryClient,
@@ -11,7 +12,6 @@ import {
   getCoreRowModel,
   type ColumnDef,
 } from "@tanstack/react-table";
-import * as Dialog from "@radix-ui/react-dialog";
 import { Plus, Globe2, Search, ArrowUpRight, X, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { Button } from "./ui";
@@ -83,126 +83,129 @@ function EditorPanel({ editor, close }: { editor: Editor; close: () => void }) {
       close();
     },
   });
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
   return (
-    <Dialog.Root
-      open
-      onOpenChange={(open) => {
-        if (!open && !save.isPending) close();
+    <dialog
+      ref={dialog}
+      aria-labelledby="editor-title"
+      aria-describedby="editor-description"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!save.isPending) close();
       }}
+      className="panel m-auto w-[min(92vw,32rem)] max-h-[90dvh] overflow-auto p-6 shadow-xl backdrop:bg-black/55 text-inherit"
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/55" />
-        <Dialog.Content className="panel fixed left-1/2 top-1/2 w-[min(92vw,32rem)] max-h-[90dvh] overflow-auto -translate-x-1/2 -translate-y-1/2 p-6 shadow-xl">
-          <div className="flex justify-between items-center">
-            <Dialog.Title className="text-2xl font-semibold">
-              {remove ? "Delete site?" : site ? "Site settings" : "Add site"}
-            </Dialog.Title>
-            <Dialog.Close disabled={save.isPending} aria-label="Close">
-              <X size={20} />
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="mt-2 mb-5">
-            {remove
-              ? "Deleting " +
-                site?.name +
-                " permanently removes its settings and associated analytics."
-              : site
-                ? "Set the policy for this site. The tracker is not available yet."
-                : "Tracking starts disabled. Add the exact website origins you own."}
-          </Dialog.Description>
-          <form
-            className="grid gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              save.mutate(new FormData(e.currentTarget));
-            }}
-          >
-            {!remove && (
-              <>
-                <label>
-                  Site name
-                  <input
-                    name="name"
-                    required
-                    maxLength={120}
-                    defaultValue={site?.name}
-                    placeholder="My portfolio"
-                  />
-                </label>
-                <label>
-                  HTTPS origins · one per line
-                  <textarea
-                    name="origins"
-                    required
-                    rows={3}
-                    defaultValue={site?.origins.join("\n")}
-                    placeholder="https://example.com"
-                  />
-                </label>
-                {site && (
-                  <label>
-                    Tracking policy
-                    <select name="mode" defaultValue={site.tracking_mode}>
-                      {Object.entries(modes).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <fieldset>
-                  <legend>Retention in days</legend>
-                  <div className="grid grid-cols-3 gap-3 mt-2">
-                    {(
-                      ["visitor_days", "event_days", "session_days"] as const
-                    ).map((k, i) => (
-                      <label key={k}>
-                        {["Visitors", "Events", "Sessions"][i]}
-                        <input
-                          required
-                          type="number"
-                          min={1}
-                          max={i === 2 ? 730 : 365}
-                          name={k}
-                          defaultValue={site?.[k] ?? [180, 180, 365][i]}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                {site && (
-                  <p className="text-xs break-all">Site ID · {site.id}</p>
-                )}
-              </>
+      <div className="flex justify-between items-center">
+        <h2 id="editor-title" className="text-2xl font-semibold">
+          {remove ? "Delete site?" : site ? "Site settings" : "Add site"}
+        </h2>
+        <button onClick={close} disabled={save.isPending} aria-label="Close">
+          <X size={20} />
+        </button>
+      </div>
+      <p id="editor-description" className="mt-2 mb-5">
+        {remove
+          ? "Deleting " +
+            site?.name +
+            " permanently removes its settings and associated analytics."
+          : site
+            ? "Set the policy for this site. The tracker is not available yet."
+            : "Tracking starts disabled. Add the exact website origins you own."}
+      </p>
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(new FormData(e.currentTarget));
+        }}
+      >
+        {!remove && (
+          <>
+            <label>
+              Site name
+              <input
+                name="name"
+                required
+                maxLength={120}
+                defaultValue={site?.name}
+                placeholder="My portfolio"
+              />
+            </label>
+            <label>
+              HTTPS origins · one per line
+              <textarea
+                name="origins"
+                required
+                rows={3}
+                defaultValue={site?.origins.join("\n")}
+                placeholder="https://example.com"
+              />
+            </label>
+            {site && (
+              <label>
+                Tracking policy
+                <select name="mode" defaultValue={site.tracking_mode}>
+                  {Object.entries(modes).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-            {save.error && <div role="alert">{save.error.message}</div>}
-            <div className="flex gap-2 justify-end">
-              <Button
-                variant="outline"
-                type="button"
-                disabled={save.isPending}
-                onClick={close}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant={remove ? "danger" : "default"}
-                disabled={save.isPending}
-              >
-                {save.isPending
-                  ? "Saving…"
-                  : remove
-                    ? "Delete permanently"
-                    : site
-                      ? "Save changes"
-                      : "Add site"}
-              </Button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            <fieldset>
+              <legend>Retention in days</legend>
+              <div className="grid grid-cols-3 gap-3 mt-2">
+                {(["visitor_days", "event_days", "session_days"] as const).map(
+                  (k, i) => (
+                    <label key={k}>
+                      {["Visitors", "Events", "Sessions"][i]}
+                      <input
+                        required
+                        type="number"
+                        min={1}
+                        max={i === 2 ? 730 : 365}
+                        name={k}
+                        defaultValue={site?.[k] ?? [180, 180, 365][i]}
+                      />
+                    </label>
+                  ),
+                )}
+              </div>
+            </fieldset>
+            {site && <p className="text-xs break-all">Site ID · {site.id}</p>}
+          </>
+        )}
+        {save.error && <div role="alert">{save.error.message}</div>}
+        <div className="flex gap-2 justify-end">
+          <Button
+            variant="outline"
+            type="button"
+            disabled={save.isPending}
+            onClick={close}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant={remove ? "danger" : "default"}
+            disabled={save.isPending}
+          >
+            {save.isPending
+              ? "Saving…"
+              : remove
+                ? "Delete permanently"
+                : site
+                  ? "Save changes"
+                  : "Add site"}
+          </Button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 const columns: ColumnDef<Site>[] = [

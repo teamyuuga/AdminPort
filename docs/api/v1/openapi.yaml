@@ -2,8 +2,32 @@ openapi: 3.1.0
 info:
   title: AdminPort
   version: 1.0.0
-  description: Authentication and administrative device management. Writes require exact same-origin JSON requests.
+  description: Authentication, devices and site settings. Writes require exact same-origin JSON requests.
 components:
+  schemas:
+    Site:
+      type: object
+      additionalProperties: false
+      required: [name, tracking_mode, origins, visitor_days, event_days, session_days]
+      properties:
+        id: {type: string, format: uuid, readOnly: true}
+        name: {type: string, minLength: 1, maxLength: 120}
+        tracking_mode: {enum: [disabled, session, consent, external]}
+        origins:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, format: uri, description: Exact HTTPS DNS origin}
+        visitor_days: {type: integer, minimum: 1, maximum: 365}
+        event_days: {type: integer, minimum: 1, maximum: 365}
+        session_days: {type: integer, minimum: 1, maximum: 730, description: At least event_days}
+  requestBodies:
+    site:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Site'}
   securitySchemes:
     session:
       type: apiKey
@@ -16,6 +40,11 @@ components:
       required: true
       schema: {type: string, const: "1"}
   responses:
+    site:
+      description: Site with its public identifier and normalized origins
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Site'}
     devices:
       description: Active sessions for the administrator
       content:
@@ -33,6 +62,59 @@ components:
                 expires_at: {type: string, format: date-time}
                 current: {type: boolean}
 paths:
+  /api/v1/admin/sites:
+    get:
+      operationId: listSites
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Sites ordered by name and ID
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Site'}}
+        '401': {description: Sign-in required}
+    post:
+      operationId: createSite
+      description: New sites must start with tracking_mode disabled.
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/write'}]
+      requestBody: {$ref: '#/components/requestBodies/site'}
+      responses:
+        '201': {$ref: '#/components/responses/site'}
+        '400': {description: Invalid site settings}
+        '401': {description: Sign-in required}
+        '403': {description: Disallowed request}
+  /api/v1/admin/sites/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getSite
+      security: [{session: []}]
+      responses:
+        '200': {$ref: '#/components/responses/site'}
+        '404': {description: Unknown site}
+        '401': {description: Sign-in required}
+    put:
+      operationId: replaceSiteSettings
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/write'}]
+      requestBody: {$ref: '#/components/requestBodies/site'}
+      responses:
+        '200': {$ref: '#/components/responses/site'}
+        '400': {description: Invalid site settings}
+        '401': {description: Sign-in required}
+        '403': {description: Disallowed request}
+        '404': {description: Unknown site}
+    delete:
+      operationId: deleteSite
+      description: Permanently deletes the site and its associated analytics.
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/write'}]
+      responses:
+        '204': {description: Site deleted}
+        '401': {description: Sign-in required}
+        '403': {description: Disallowed request}
+        '404': {description: Unknown site}
   /health:
     get:
       operationId: health
