@@ -62,6 +62,20 @@ components:
                 expires_at: {type: string, format: date-time}
                 current: {type: boolean}
 paths:
+  /api/v1/admin/analytics:
+    get:
+      operationId: readAnalyticsReport
+      security: [{session: []}]
+      parameters:
+        - {in: query, name: site, required: true, schema: {type: string, format: uuid}}
+        - {in: query, name: from, required: true, schema: {type: string, format: date}, description: Inclusive UTC day}
+        - {in: query, name: until, required: true, schema: {type: string, format: date}, description: Exclusive UTC day within 90 days of from}
+        - {in: query, name: format, schema: {enum: [csv]}}
+      responses:
+        '200': {description: Site-scoped external traffic totals and up to 20 rows per breakdown. CSV on request.}
+        '400': {description: Invalid date range or site ID}
+        '401': {description: Sign-in required}
+        '404': {description: Unknown site}
   /api/v1/collect:
     parameters:
       - in: query

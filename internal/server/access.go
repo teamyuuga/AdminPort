@@ -144,7 +144,7 @@ func (a *accessControl) private(page bool) http.Handler {
 			if r.Method == "GET" {
 				file, media := "", ""
 				switch r.URL.Path {
-				case "/dashboard/sites":
+				case "/dashboard/sites", "/dashboard/analytics":
 					file, media = "index.html", "text/html"
 				case "/dashboard/sites/app.js":
 					file, media = "app.js", "text/javascript"
@@ -178,6 +178,10 @@ func (a *accessControl) private(page bool) http.Handler {
 		}
 		if r.URL.Path == "/api/v1/admin/sites" || strings.HasPrefix(r.URL.Path, "/api/v1/admin/sites/") {
 			a.sites.ServeHTTP(w, r)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/admin/analytics" && a.collector != nil {
+			a.collector.Report(w, r)
 			return
 		}
 		a.admin(w, r, device, raw)

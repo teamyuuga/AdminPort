@@ -198,7 +198,7 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
         memory("peak after restart through MFA and recovery", "VmHWM")
         required = {"admin.init", "login", "session.revoked", "session.revoked_all",
                     "session.evicted", "site.create", "site.update", "site.delete",
-                    "mfa.begin", "mfa.enroll", "mfa.challenge", "mfa.recovery",
+                    "mfa.begin", "mfa.enroll", "mfa.challenge", "mfa.recovery", "report.export",
                     "operator.reset-password", "operator.reset-mfa", "operator.revoke-sessions"}
         success = set(sql("SELECT DISTINCT action FROM audit_logs WHERE succeeded").splitlines())
         failures = set(sql("SELECT DISTINCT action FROM audit_logs WHERE NOT succeeded").splitlines())

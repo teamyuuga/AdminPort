@@ -55,7 +55,19 @@ def check_collection(request, cookie, sql, port):
     collect(a, origin, 204, linked)
     collect(a, origin, 204, dict(linked, session=uid(), events=[dict(event, id=uid())]))
     assert sql("SELECT visit_kind FROM analytics_sessions ORDER BY visit_kind") == "first\nreturning\nunidentified"
+    day = datetime.now(timezone.utc).date()
+    from_day = day - timedelta(days=1)
+    until = day + timedelta(days=1)
+    report = f"/api/v1/admin/analytics?site={a}&from={from_day}&until={until}"
+    request(report, 401)
+    totals = json.loads(request(report, 200, cookie)[1])["totals"]
+    assert totals == dict(sessions=3, recognized=1, returning=1, unidentified=1,
+                          page_views=3, interactions=1)
+    assert json.loads(request(report.replace(a, b), 200, cookie)[1])["totals"]["sessions"] == 0
+    assert b"total,recognized browsers,1" in request(report + "&format=csv", 200, cookie)[1]
+    request(report.replace(str(until), str(from_day)), 400, cookie)
     collect(a, origin, 204, dict(withdraw=True, visitor=visitor))
+    assert json.loads(request(report, 200, cookie)[1])["totals"]["recognized"] == 0
     assert sql("SELECT count(*) FROM visitors; SELECT count(*) FROM analytics_sessions WHERE closed_at IS NOT NULL;") == "0\n2"
     collect(a, origin, 403, dict(linked, session=uid(), events=[dict(event, id=uid())]))
     request(base + "/" + a, 204, cookie, "DELETE")
