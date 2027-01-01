@@ -115,6 +115,8 @@ def check_sessions(app, cwd, env, sql, password, reset_password, operator_url):
         request(base, 200, old)
         from sites import check_sites
         check_sites(request, old, sql)
+        from collection import check_collection
+        check_collection(request, old, sql, port)
         active = sign_in(old)
         if active == old:
             raise RuntimeError("session was not rotated")

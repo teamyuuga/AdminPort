@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/teamyuuga/AdminPort/internal/analytics"
 	"github.com/teamyuuga/AdminPort/internal/auth"
 	"github.com/teamyuuga/AdminPort/internal/database"
 	"github.com/teamyuuga/AdminPort/internal/sites"
@@ -38,7 +39,11 @@ func Serve(ctx context.Context, address string) error {
 			return err
 		}
 		defer db.Close()
-		access = &accessControl{origin, auth.NewSessions(db), sites.Routes(db)}
+		collector := analytics.New(db)
+		retention, stopRetention := context.WithCancel(ctx)
+		defer stopRetention()
+		go collector.Retain(retention)
+		access = &accessControl{origin: origin, sessions: auth.NewSessions(db), sites: sites.Routes(db), collector: collector}
 		if err := access.sessions.ConfigureMFA(os.Getenv("ADMINPORT_MFA_KEY_FILE")); err != nil {
 			return errors.New("cannot load private MFA key file")
 		}
@@ -88,7 +93,7 @@ func routes(access *accessControl) http.Handler {
 	}
 	for path, file := range map[string]string{
 		"/": "index.html", "/login": login, "/theme.js": "theme.js", "/site.css": "site.css",
-		"/account.js": "account.js",
+		"/account.js": "account.js", "/tracker/v1/tracker.js": "tracker.js",
 	} {
 		body, err := web.Public.ReadFile(file)
 		if err != nil {
@@ -96,7 +101,7 @@ func routes(access *accessControl) http.Handler {
 		}
 		media := "text/html"
 		switch path {
-		case "/theme.js", "/account.js":
+		case "/theme.js", "/account.js", "/tracker/v1/tracker.js":
 			media = "text/javascript"
 		case "/site.css":
 			media = "text/css"
@@ -121,6 +126,11 @@ func routes(access *accessControl) http.Handler {
 	}
 	r.Get("/health", health)
 	r.Head("/health", health)
+	if access != nil && access.collector != nil {
+		r.Get("/api/v1/collect", access.collector.ServeHTTP)
+		r.Options("/api/v1/collect", access.collector.ServeHTTP)
+		r.Post("/api/v1/collect", access.collector.ServeHTTP)
+	}
 
 	r.Post("/api/v1/auth/login", access.login)
 	r.Mount("/dashboard", access.private(true))

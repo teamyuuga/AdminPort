@@ -7,3 +7,4 @@ GRANT SELECT, UPDATE(totp_ciphertext,totp_last_step) ON administrators TO adminp
 GRANT SELECT, INSERT, UPDATE ON admin_sessions TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON recovery_codes, sites, site_origins TO adminport;
 GRANT INSERT ON audit_logs TO adminport;
+GRANT SELECT, INSERT, UPDATE, DELETE ON visitors, analytics_sessions, events, withdrawn_visitors TO adminport;
