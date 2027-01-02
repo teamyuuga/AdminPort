@@ -108,6 +108,7 @@ async function setupFactor() {
   const response = await request(path, "GET");
   if (!response.ok) throw new Error();
   const { available, enabled } = await response.json();
+  if (!available && !enabled) return;
   const message = document.querySelector("#factor-message");
   const start = document.querySelector("#enroll");
   const confirm = document.querySelector("#confirm");

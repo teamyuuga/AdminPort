@@ -28,6 +28,11 @@ server {
         limit_req_status 429;
         proxy_pass http://127.0.0.1:8040;
     }
+    location = /api/v2/count {
+        limit_req zone=adminport_ingest burst=40 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8040;
+    }
     location / {
         proxy_pass http://127.0.0.1:8040;
     }

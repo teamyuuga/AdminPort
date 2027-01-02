@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/teamyuuga/AdminPort/internal/aggregate"
 	"github.com/teamyuuga/AdminPort/internal/analytics"
 	"github.com/teamyuuga/AdminPort/internal/auth"
 	"github.com/teamyuuga/AdminPort/internal/database"
@@ -39,17 +40,29 @@ func Serve(ctx context.Context, address string) error {
 			return err
 		}
 		defer db.Close()
-		collector := analytics.New(db)
 		retention, stopRetention := context.WithCancel(ctx)
 		defer stopRetention()
-		go collector.Retain(retention)
-		access = &accessControl{origin: origin, sessions: auth.NewSessions(db), sites: sites.Routes(db), collector: collector}
-		access.counterSite = os.Getenv("ADMINPORT_PUBLIC_COUNTER_SITE")
-		if access.counterSite != "" && !analytics.ValidSiteID(access.counterSite) {
-			return errors.New("ADMINPORT_PUBLIC_COUNTER_SITE must be a site UUID")
-		}
-		if err := access.sessions.ConfigureMFA(os.Getenv("ADMINPORT_MFA_KEY_FILE")); err != nil {
-			return errors.New("cannot load private MFA key file")
+		access = &accessControl{origin: origin, sessions: auth.NewSessions(db), sites: sites.Routes(db)}
+		if site := os.Getenv("ADMINPORT_AGGREGATE_SITE"); site != "" {
+			if !analytics.ValidSiteID(site) {
+				return errors.New("ADMINPORT_AGGREGATE_SITE must be a site UUID")
+			}
+			factor, err := access.sessions.FactorStatus(ctx)
+			if err != nil || factor.Enabled {
+				return errors.New("aggregate mode requires an initialized administrator without MFA")
+			}
+			access.aggregate = aggregate.New(db, site, os.Getenv("ADMINPORT_AGGREGATE_ACTIONS"))
+			go access.aggregate.Retain(retention)
+		} else {
+			access.collector = analytics.New(db)
+			go access.collector.Retain(retention)
+			access.counterSite = os.Getenv("ADMINPORT_PUBLIC_COUNTER_SITE")
+			if access.counterSite != "" && !analytics.ValidSiteID(access.counterSite) {
+				return errors.New("ADMINPORT_PUBLIC_COUNTER_SITE must be a site UUID")
+			}
+			if err := access.sessions.ConfigureMFA(os.Getenv("ADMINPORT_MFA_KEY_FILE")); err != nil {
+				return errors.New("cannot load private MFA key file")
+			}
 		}
 	}
 	listener, err := net.Listen("tcp", addr.String())
@@ -149,8 +162,13 @@ func routes(access *accessControl) http.Handler {
 	}
 
 	r.Post("/api/v1/auth/login", access.login)
+	if access != nil && access.aggregate != nil {
+		r.Options("/api/v2/count", access.aggregate.Collect)
+		r.Post("/api/v2/count", access.aggregate.Collect)
+	}
 	r.Mount("/dashboard", access.private(true))
 	r.Mount("/api/v1/admin", access.private(false))
+	r.Mount("/api/v2/admin", access.private(false))
 	return r
 }
 
