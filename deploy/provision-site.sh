@@ -8,27 +8,46 @@ alias=${2:?Supply the website alias hostname}
 [[ "$primary" =~ ^[a-z0-9]+([.-][a-z0-9]+)+$ && "$alias" =~ ^[a-z0-9]+([.-][a-z0-9]+)+$ && "$primary" != "$alias" ]]
 cd /
 sudo -v
-if sudo grep -q '^ADMINPORT_PUBLIC_COUNTER_SITE=' /etc/adminport/service.env; then
-    echo "A counter site is already configured."
-    exit 1
-fi
-site=$(sudo -u adminport_owner psql -X -qAt -v ON_ERROR_STOP=1 -v primary="https://$primary" -v alias="https://$alias" -d adminport <<'SQL'
+configured=$(sudo awk -F= '$1=="ADMINPORT_PUBLIC_COUNTER_SITE" {print $2}' /etc/adminport/service.env)
+site=$(sudo -u adminport_owner psql -X -qAt -v ON_ERROR_STOP=1 -v primary="https://$primary" -v alias="https://$alias" -v configured="$configured" -d adminport <<'SQL'
 BEGIN;
 LOCK TABLE site_origins IN SHARE ROW EXCLUSIVE MODE;
-INSERT INTO sites(name)
-SELECT 'Portfolio'
-WHERE NOT EXISTS (SELECT 1 FROM site_origins WHERE origin IN (:'primary', :'alias'))
-RETURNING id \gset
-INSERT INTO site_origins(site_id,origin) VALUES (:'id',:'primary'),(:'id',:'alias');
-INSERT INTO audit_logs(action,succeeded,target_id) VALUES ('site.create',true,:'id');
-UPDATE sites SET tracking_mode='consent' WHERE id=:'id';
-INSERT INTO audit_logs(action,succeeded,target_id) VALUES ('site.update',true,:'id');
+SELECT count(DISTINCT site_id)=0 AS new_site, count(DISTINCT site_id)=1 AS single_site
+FROM site_origins WHERE origin IN (:'primary', :'alias') \gset
+\if :new_site
+    SELECT :'configured'='' AS can_create \gset
+    \if :can_create
+        INSERT INTO sites(name) VALUES ('Portfolio') RETURNING id \gset
+        INSERT INTO audit_logs(action,succeeded,target_id) VALUES ('site.create',true,:'id');
+    \else
+        \warn A public counter is already configured for a different site.
+        SELECT 1/0;
+    \endif
+\elif :single_site
+    SELECT id FROM sites
+    WHERE id=(SELECT DISTINCT site_id FROM site_origins WHERE origin IN (:'primary', :'alias'))
+      AND (:'configured'='' OR id::text=:'configured')
+      AND tracking_mode IN ('disabled','consent')
+      AND NOT EXISTS (SELECT 1 FROM site_origins o WHERE o.site_id=sites.id AND o.origin NOT IN (:'primary', :'alias'))
+    FOR UPDATE \gset
+\else
+    \warn The portfolio origins belong to multiple sites.
+    SELECT 1/0;
+\endif
+INSERT INTO site_origins(site_id,origin) VALUES (:'id',:'primary'),(:'id',:'alias')
+ON CONFLICT (site_id,origin) DO NOTHING;
+WITH changed AS (
+    UPDATE sites SET tracking_mode='consent' WHERE id=:'id' AND tracking_mode='disabled' RETURNING id
+)
+INSERT INTO audit_logs(action,succeeded,target_id) SELECT 'site.update',true,id FROM changed;
 COMMIT;
 SELECT :'id';
 SQL
 )
 [[ "$site" =~ ^[0-9a-f-]{36}$ ]]
-printf 'ADMINPORT_PUBLIC_COUNTER_SITE=%s\n' "$site" | sudo tee -a /etc/adminport/service.env >/dev/null
+if [[ -z "$configured" ]]; then
+    printf '\nADMINPORT_PUBLIC_COUNTER_SITE=%s\n' "$site" | sudo tee -a /etc/adminport/service.env >/dev/null
+fi
 sudo systemctl restart adminport
 curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8040/health
 printf '\nPortfolio site ID %s\n' "$site"
