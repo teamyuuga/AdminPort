@@ -129,3 +129,6 @@ def check_init(app, cwd, env, url, psql, port, db_password):
         raise RuntimeError("runtime role not configured")
     check_sessions(app, cwd, {**env, "ADMINPORT_DATABASE_URL": runtime},
                    sql, password, reset_password, url)
+    from aggregate import check_aggregate
+    check_aggregate(app, cwd, {**env, "ADMINPORT_DATABASE_URL": runtime},
+                    sql, password + b"-changed")

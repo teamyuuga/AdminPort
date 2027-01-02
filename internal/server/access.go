@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/teamyuuga/AdminPort/internal/aggregate"
 	"github.com/teamyuuga/AdminPort/internal/analytics"
 	"github.com/teamyuuga/AdminPort/internal/auth"
 	"github.com/teamyuuga/AdminPort/web"
@@ -21,6 +22,7 @@ type accessControl struct {
 	sites       http.Handler
 	collector   *analytics.Collector
 	counterSite string
+	aggregate   *aggregate.Store
 }
 
 func validOrigin(origin string) bool {
@@ -181,6 +183,17 @@ func (a *accessControl) private(page bool) http.Handler {
 			a.sites.ServeHTTP(w, r)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/api/v2/admin/") {
+			switch {
+			case a.aggregate != nil && r.Method == http.MethodGet && r.URL.Path == "/api/v2/admin/aggregate":
+				a.aggregate.Report(w, r)
+			case a.aggregate != nil && r.Method == http.MethodPost && r.URL.Path == "/api/v2/admin/campaigns":
+				a.aggregate.CreateCampaign(w, r)
+			default:
+				http.NotFound(w, r)
+			}
+			return
+		}
 		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/admin/analytics" && a.collector != nil {
 			a.collector.Report(w, r)
 			return
@@ -225,7 +238,7 @@ func (a *accessControl) admin(w http.ResponseWriter, r *http.Request, current, r
 		_ = json.NewEncoder(w).Encode(status)
 		return
 	}
-	if r.Method == "POST" && (r.URL.Path == "/api/v1/admin/mfa/begin" || r.URL.Path == "/api/v1/admin/mfa/confirm") {
+	if a.aggregate == nil && r.Method == "POST" && (r.URL.Path == "/api/v1/admin/mfa/begin" || r.URL.Path == "/api/v1/admin/mfa/confirm") {
 		a.enroll(w, r, current, raw)
 		return
 	}

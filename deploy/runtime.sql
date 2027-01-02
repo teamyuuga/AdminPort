@@ -11,3 +11,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON visitors, analytics_sessions, events, wi
 GRANT SELECT, INSERT, UPDATE, DELETE ON traffic_registrations TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON observation_receipts, heatmap_daily, diagnostics_daily TO adminport;
 GRANT SELECT, INSERT, UPDATE, DELETE ON archived_daily_counts TO adminport;
+GRANT SELECT, INSERT ON aggregate_campaigns TO adminport;
+GRANT SELECT, INSERT, UPDATE, DELETE ON aggregate_analytics TO adminport;

@@ -7,6 +7,10 @@ a single administrator. It runs as a native Go service backed by PostgreSQL.
 
 ## Start here
 
+The v2 portfolio mode is in development. See the [aggregate analytics decision](docs/decisions/004-aggregate-analytics.md)
+and [cutover checklist](docs/v2-cutover.md). Existing v1 deployments use
+the legacy mode until the operator configures the replacement site.
+
 Install the [Linux service](docs/install.md), create a site in the dashboard,
 and follow the [tracker integration guide](docs/tracker.md). New sites start
 disabled. The dashboard supports traffic and engagement reports, journeys,
