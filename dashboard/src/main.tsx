@@ -15,7 +15,7 @@ import {
 import { Plus, Globe2, Search, ArrowUpRight, X, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { Button } from "./ui";
-import { Analytics } from "./analytics";
+import { AnalyticsMode } from "./aggregate";
 import "./style.css";
 
 const modes = {
@@ -232,7 +232,7 @@ function App() {
       return (
         <main role="alert">Could not load sites. Refresh to try again.</main>
       );
-    return <Analytics sites={sites.data} />;
+    return <AnalyticsMode sites={sites.data} />;
   }
   const rows = table
     .getRowModel()
