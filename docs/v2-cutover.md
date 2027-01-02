@@ -26,6 +26,12 @@ files and other databases and services are outside the reset.
 
 ## Cut over
 
+The `deploy/activate-v2-reset.sh` operator script performs the switch and
+restores the previous installation if its health checks fail. Stage it with
+the candidate bundle, the reviewed Nginx template and the existing updater.
+Pass the AdminPort hostname, portfolio HTTPS origin, staged site UUID, and
+the comma-separated click labels as explicit arguments.
+
 Pause the update timer. Preserve the current executable, service environment
 and Nginx site for rollback. Stop only the AdminPort service. Check that no
 other processes are connected to either AdminPort database before renaming
